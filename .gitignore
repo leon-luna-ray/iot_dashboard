@@ -23,6 +23,7 @@ cover/
 
 # dotenv
 .env
+.dev.vars
 .venv
 env/
 venv/
@@ -98,3 +99,9 @@ dist/
 /backend/iot_dashboard
 
 tmp/
+
+# Saved readings
+/backend/data/
+
+# Python
+__pycache__/

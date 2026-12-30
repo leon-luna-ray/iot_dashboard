@@ -7,4 +7,6 @@
 **/dist
 **/tmp
 **/bin
+**/data
 workers
+thermostat

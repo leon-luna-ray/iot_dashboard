@@ -1,0 +1,51 @@
+@theme inline {
+    --font-sans: 'Outfit Variable', system-ui, sans-serif;
+    --color-page: var(--page);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-lead: var(--lead);
+    --color-on-lead: #fff;
+    --color-steel: var(--steel);
+    --color-on-steel: var(--on-steel);
+    --color-flame: #ff6a2b;
+    --color-on-flame: #200c02;
+    --color-peach: var(--peach);
+    --color-on-peach: var(--on-peach);
+    --color-fog: var(--fog);
+    --color-accent: #c43d00;
+    --color-line: var(--line);
+    --color-chart: var(--peach);
+    --color-heat-1: #ff9468;
+    --color-heat-2: #c94a12;
+    --color-heat-3: #7a2a06;
+    --color-heat-4: #200c02;
+}
+
+:root {
+    color-scheme: light dark;
+    --page: #fff;
+    --ink: #1f2022;
+    --muted: #55575b;
+    --lead: #1f2022;
+    --steel: #d9dadc;
+    --on-steel: #1f2022;
+    --peach: #ffd3bd;
+    --on-peach: #3b1505;
+    --fog: #efeff0;
+    --line: #c43d00;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --page: #101112;
+        --ink: #f2f2f3;
+        --muted: #b5b7bb;
+        --lead: #2a2b2e;
+        --steel: #44464b;
+        --on-steel: #fff;
+        --peach: #5a2a14;
+        --on-peach: #ffe2d3;
+        --fog: #1d1e20;
+        --line: #ff8a55;
+    }
+}

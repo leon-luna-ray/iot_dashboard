@@ -11,3 +11,22 @@ services:
       QP_API_BASE: ${QP_API_BASE:-https://apis.cleargrass.com/v1/apis}
       QP_APP_KEY: ${QP_APP_KEY:-}
       QP_APP_SECRET: ${QP_APP_SECRET:-}
+      THERMOSTAT_URL: http://thermostat:8000
+    # Saved readings. "docker compose down -v" deletes them.
+    volumes:
+      - data:/data
+
+  # Reads a Lennox thermostat. Without a login it stays idle.
+  # It has no ports on purpose, only the dashboard can reach it.
+  thermostat:
+    build: ./thermostat
+    restart: unless-stopped
+    environment:
+      LENNOX_EMAIL: ${LENNOX_EMAIL:-}
+      LENNOX_PASSWORD: ${LENNOX_PASSWORD:-}
+    volumes:
+      - thermostat:/data
+
+volumes:
+  data:
+  thermostat:
