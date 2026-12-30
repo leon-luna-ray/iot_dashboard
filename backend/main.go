@@ -1,37 +1,48 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"iot_dashboard/internal/api"
+	"iot_dashboard/internal/collector"
 	"iot_dashboard/internal/config"
+	"iot_dashboard/internal/qingping"
 	"iot_dashboard/internal/server"
+	"iot_dashboard/internal/store"
+	"iot_dashboard/internal/thermostat"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
+	_ "time/tzdata"
 )
 
 //go:embed public/dist/*
 var staticFiles embed.FS
 
 func main() {
-	// Load config
-	cfg, err := config.LoadConfig()
+	cfg := config.LoadConfig()
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	db, err := store.Open(cfg.DataDir)
 	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
+		log.Fatalf("Failed to open the database: %v", err)
 	}
+	defer db.Close()
 
-	// Create the router
-	router := api.Router()
+	sensor := qingping.New(cfg.QPAuthBase, cfg.QPAPIBase, cfg.QPAppKey, cfg.QPAppSecret)
+	readings := collector.New(sensor, db)
+	go readings.Run(ctx)
+	climate := thermostat.New(cfg.ThermostatURL, db, readings.Notify)
+	go climate.Run(ctx)
 
-	// Add static files
-	staticFS := getStaticFS()
-	router.Handle("/", http.FileServer(http.FS(staticFS)))
+	router := (&api.API{Store: db, Collector: readings, Thermostat: climate}).Router()
+	router.Handle("/", http.FileServer(http.FS(getStaticFS())))
 
-	// CORS
-	corsHandler := enableCors(router)
-
-	// Start the server
-	if err := server.Start(cfg, corsHandler); err != nil {
+	if err := server.Start(ctx, cfg, enableCors(router)); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
 	}
 }
@@ -44,14 +55,12 @@ func getStaticFS() fs.FS {
 	return subFS
 }
 
+// enableCors lets the Vite dev server call the API.
 func enableCors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Set CORS headers for frontend development
 		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		// Handle preflight requests
-		if r.Method == "OPTIONS" {
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
 			return
 		}

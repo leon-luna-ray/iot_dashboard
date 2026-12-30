@@ -1,6 +1,10 @@
 @layer base {
+    :focus-visible {
+        @apply outline-3 outline-offset-2 outline-current;
+    }
+
     body {
-        @apply bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100;
+        @apply bg-page text-ink font-sans;
     }
 
     h1, .h1 {
@@ -12,7 +16,7 @@
     }
 
     h3, .h3 {
-        @apply text-[2.25rem] font-bold;
+        @apply text-[2rem] leading-tight font-bold;
     }
 
     h4, .h4 {

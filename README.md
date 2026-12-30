@@ -1,12 +1,65 @@
-# IoT Dashboard 🚧
-Go web server for running a home automation dashboard on a local network (in development).
-Runs on a Debian home server with Docker, or directly on a Raspberry Pi.
+# IoT Dashboard
+
+[![Last commit](https://img.shields.io/github/last-commit/leon-luna-ray/iot_dashboard/dev)](https://github.com/leon-luna-ray/iot_dashboard/commits/dev)
+[![Node version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fleon-luna-ray%2Fiot_dashboard%2Fdev%2Ffrontend%2Fpackage.json&query=%24.engines.node&label=node&color=339933)](./frontend/package.json)
+
+A home dashboard for a Qingping air sensor. It shows the air inside right now, the weather outside, and how the air has changed over the last day, week and month.
+
+This is a personal project. I use it locally at home, where it runs in Docker on my own Debian server.
+
+![Dashboard with the time and outside weather above a large graphite temperature block, smaller blocks in grey, orange and peach for the other readings, and a chart](./docs/images/dashboard.png)
+
+## Screenshots
+
+### Dark mode
+
+![The same dashboard in dark mode](./docs/images/dashboard-dark.png)
+
+### On a phone
+
+| Live | Sensor offline |
+|---|---|
+| ![Dashboard on a phone with the time, the outside weather and the temperature](./docs/images/phone.png) | ![Dashboard on a phone with every reading at 0](./docs/images/phone-offline.png) |
+
+## Features
+
+- **Live readings:** temperature, humidity, CO₂, PM2.5, PM10 and battery. The page updates by itself when a new reading arrives, about once a minute.
+- **Time and outside weather:** a clock, the conditions outside, and the outdoor air quality. Enter a city or ZIP code on the page to set the location.
+- **History:** tap a reading to chart it over 24 hours, 7 days or 30 days.
+- **Spike log:** when PM2.5 went above 35 µg/m³ or CO₂ above 1000 ppm, for how long, and the peak.
+- **Month by time of day:** a grid that shows which parts of the day run highest.
+- **Export:** download every saved reading as a CSV file.
+- **Thermostat (optional):** the temperature, target and mode of a Lennox iComfort thermostat, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
+- **Units:** switch between °F and °C. The browser remembers your choice.
+- **Works without a sensor:** readings show 0 and the status says "Sensor offline".
+- **Light and dark:** follows your device's setting.
+- **Home screen icon:** add the page to a phone's home screen.
+
+## How it works
+
+The Go server asks the Qingping cloud for a new reading every minute, saves it in a SQLite database, and tells open pages about it with server-sent events.
+
+On the first run it also imports the past readings that Qingping still has. That was at least 60 days when last checked, and it takes a few minutes in the background. If the server was off for a while, it fetches the readings it missed.
+
+The weather and outdoor air quality come from [Open-Meteo](https://open-meteo.com/), which needs no account. Your browser asks it directly and sends the place you search for and its approximate coordinates. The chosen location is saved in that browser only, so set it once on each device.
+
+The thermostat is optional. A second, small container reads it through the Lennox cloud with [lennoxs30api](https://github.com/PeteRager/lennoxs30api), and the Go server asks that container for the state every minute. Lennox has no public API for this, so it can stop working when Lennox changes something. The rest of the dashboard keeps working without it.
 
 ## Technologies
+
 - Go
-- Vue.js
+- Vue
 - TailwindCSS
+- SQLite
+- Python, for the thermostat
 - Docker
+
+## Project structure
+
+- [backend/](backend): the Go server, with the API and the built frontend embedded
+- [frontend/](frontend): the Vue app
+- [thermostat/](thermostat): the container that reads the Lennox thermostat
+- [docs/images/](docs/images): README images
 
 ## Run on a Debian home server with Docker
 
@@ -90,6 +143,20 @@ IOT_PORT=9090
 # Qingping sensor credentials
 QP_APP_KEY=xxxx
 QP_APP_SECRET=xxxx
+
+# Lennox account of the thermostat
+LENNOX_EMAIL='you@example.com'
+LENNOX_PASSWORD='xxxx'
+```
+
+The sensor credentials come from the [Qingping developer site](https://developer.qingping.co/).
+
+The Lennox login is the one for the Lennox Home app. Check that it works in the app first. Keep the single quotes, so that characters like `$` and `#` in the password are read correctly. Leave both lines out if you don't have a Lennox thermostat, and the page hides that section. It is written for the iComfort M30 and uses the Lennox cloud, which the library also supports for the S30 and E30.
+
+The `.env` file holds your passwords as plain text, so let only your user read it:
+
+```sh
+chmod 600 .env
 ```
 
 Git ignores this file, so keep a copy of the values somewhere safe. After a change, run `docker compose up -d`.
@@ -118,6 +185,31 @@ docker image prune
 
 The last command removes old image layers, and asks first.
 
+Updates keep the history, which is stored apart from the container in a Docker volume named `data`.
+
+### 7. Back up the history
+
+This saves the volume to `home-air-backup.tgz` in your home folder. Stopping the app first keeps the database file consistent.
+
+```sh
+docker compose stop
+docker run --rm -v iot_dashboard_data:/data:ro -v "$HOME":/backup alpine tar czf /backup/home-air-backup.tgz -C /data .
+docker compose start
+```
+
+To restore it, for example on a new server, finish steps 1 to 5 and copy the file to your home folder. This replaces the history that is there now:
+
+```sh
+docker compose stop
+docker run --rm -v iot_dashboard_data:/data -v "$HOME":/backup:ro alpine sh -c 'test -f /backup/home-air-backup.tgz && rm -rf /data/* && tar xzf /backup/home-air-backup.tgz -C /data'
+docker compose start
+```
+
+Compose names the volume after the project folder. If yours isn't called `iot_dashboard`, find the name with `docker volume ls`.
+
+> [!WARNING]
+> `docker compose down -v` deletes the volume and all saved history. Without `-v`, the history stays.
+
 ### Everyday commands
 
 | Task | Command |
@@ -125,7 +217,7 @@ The last command removes old image layers, and asks first.
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f` |
 | Restart | `docker compose restart` |
-| Stop and remove the container | `docker compose down` |
+| Stop and remove the container, keep the history | `docker compose down` |
 
 ### Troubleshooting
 
@@ -133,20 +225,63 @@ The last command removes old image layers, and asks first.
 - **`port is already allocated` or `address already in use`**: set another `IOT_PORT` (step 4), then run `docker compose up -d`. `sudo ss -tlnp` lists the ports in use.
 - **Works on the server but not on other devices**: check the address with `hostname -I`, and check for a firewall with `sudo ufw status`.
 - **"Sensor offline" with credentials set**: look for errors in the logs, then check that the sensor is online in the Qingping app.
+- **No thermostat section**: check that `LENNOX_EMAIL` and `LENNOX_PASSWORD` are both in `.env`, then run `docker compose up -d`.
+- **"Thermostat offline"**: it can take a minute or two after a start. After that, run `docker compose logs thermostat`:
+  - `Lennox refused the login`: correct the login in `.env` and run `docker compose up -d`. If the login works in the app but not here, the password may contain `&` or `^`, which are known to cause problems. Until a restart, it only tries again every 30 minutes, so that the account isn't locked.
+  - Other Lennox errors: check the thermostat in the Lennox Home app. If it works there, Lennox may have changed something. Look for a newer version of [lennoxs30api](https://github.com/PeteRager/lennoxs30api/releases) and set it in `thermostat/requirements.txt`.
+- **No outside weather**: set the location on the page. If it is set, check that the device can reach the internet.
+
+## Development
+
+You need Go 1.26 or later, Node.js 22 or later, and pnpm. Build the frontend once first, because the Go server embeds it.
+
+```sh
+cd frontend
+cp .env.example .env
+pnpm install
+pnpm run build
+```
+
+Then run the two in separate terminals, from the project folder:
+
+```sh
+cd backend && go run .
+```
+
+```sh
+cd frontend && pnpm run dev
+```
+
+- App: http://localhost:5173
+- API: http://localhost:9090/api/v1/now
+
+For sensor data, copy `backend/.env.example` to `backend/.env` and fill it in. The database is saved in `backend/data/`.
+
+The thermostat container needs Python 3.14. To run it without Docker, install `thermostat/requirements.txt`, set `LENNOX_EMAIL` and `LENNOX_PASSWORD`, and start `python main.py` in `thermostat/`. The Go server finds it through `THERMOSTAT_URL`.
+
+Run the tests:
+
+```sh
+cd backend && go test ./...
+```
+
+```sh
+cd thermostat && python -m unittest
+```
 
 ## Run without Docker
 
 ### Prerequisites
 
 - Raspberry Pi
-- Go installed
+- Go 1.26 or later installed
 - Node.js installed
 - Pnpm installed
 - Git installed
 
-## Setup
+### Setup
 
-### 1. Clone the Repository
+#### 1. Clone the Repository
 
 Clone the repository to your Raspberry Pi and navigate to the project directory:
 
@@ -155,7 +290,7 @@ git clone https://github.com/leon-luna-ray/iot_dashboard.git
 cd ./backend
 ```
 
-### 2. Initialize Go Modules (if needed)
+#### 2. Initialize Go Modules (if needed)
 
 If project does not already have a `go.mod` file, initialize Go modules:
 
@@ -163,7 +298,7 @@ If project does not already have a `go.mod` file, initialize Go modules:
 go mod init github.com/leon-luna-ray/iot_dashboard
 ```
 
-### 3. Build the frontend
+#### 3. Build the frontend
 If pnpm is not already installed, you can install it using npm:
 
 ```sh
@@ -178,16 +313,16 @@ pnpm install
 pnpm run build
 ```
 
-### 4. Add enviorment variables (if needed)
-Add the needed enivorment variables for connecting to external APIs. Follow .env.example.
+#### 4. Add environment variables (if needed)
+Add the needed environment variables for connecting to external APIs. Follow .env.example.
 
-If you're connected to the RaspberryPi via SSH you can create the file inside the project directory with nano.
+If you're connected to the Raspberry Pi via SSH you can create the file inside the project directory with nano.
 
 ```sh
 nano .env
 ```
 
-### 5. Build the Go Application
+#### 5. Build the Go Application
 
 Build the Go application and place the binary in the desired directory:
 
@@ -195,7 +330,7 @@ Build the Go application and place the binary in the desired directory:
 go build -o ./bin
 ```
 
-### 6. Create a Systemd Service
+#### 6. Create a Systemd Service
 
 Create a systemd service file to run the application on boot:
 
@@ -223,7 +358,7 @@ WorkingDirectory=/home/user/Apps
 WantedBy=multi-user.target
 ```
 
-### 7. Reload Systemd and Enable the Service
+#### 7. Reload Systemd and Enable the Service
 
 Reload systemd to recognize the new service:
 
@@ -232,7 +367,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable iot_dashboard.service
 ```
 
-### 8. Start the Service
+#### 8. Start the Service
 
 Start the service:
 
@@ -242,11 +377,11 @@ sudo systemctl status iot_dashboard.service
 ```
 
 
-## Updates
+### Updates
 
 To update the application with the latest changes from the main branch, follow these steps:
 
-### 1. Pull the Latest Changes
+#### 1. Pull the Latest Changes
 
 Navigate to the project directory and pull the latest changes from the main branch:
 
@@ -254,7 +389,7 @@ Navigate to the project directory and pull the latest changes from the main bran
 cd ./iot_dashboard
 git pull origin main
 ```
-### 2. Build the frontend frontend
+#### 2. Build the frontend
 
 Navigate to the frontend directory and rebuild the Vue.js application using pnpm:
 
@@ -264,7 +399,7 @@ pnpm install
 pnpm run build
 ```
 
-### 3. Build the Go Application
+#### 3. Build the Go Application
 
 Rebuild the Go application and place the binary in the desired directory:
 
@@ -274,7 +409,7 @@ go mod tidy
 go build -o ./bin
 ```
 
-### 4. Restart the Service
+#### 4. Restart the Service
 
 Restart the systemd service to apply the updates:
 
@@ -282,7 +417,7 @@ Restart the systemd service to apply the updates:
 sudo systemctl restart iot_dashboard.service
 ```
 
-### 5. Check the Service Status
+#### 5. Check the Service Status
 
 Ensure the service is running correctly:
 
@@ -290,7 +425,7 @@ Ensure the service is running correctly:
 sudo systemctl status iot_dashboard.service
 ```
 
-## Management Commands
+### Management Commands
 
 Use the following commands to manage the service:
 

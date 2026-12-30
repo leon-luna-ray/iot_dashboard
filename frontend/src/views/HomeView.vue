@@ -1,16 +1,15 @@
 <template>
-    <div class="flex flex-col gap-y-[1.5rem] pt-[1rem]">
-        <div class="container flex flex-wrap items-baseline justify-between gap-x-[1rem]">
-            <h2 class="h3">Sensor Data</h2>
-            <p class="text-muted">{{ sensors.timestamp ? `Updated at ${sensors.timestamp}` : 'No data yet' }}</p>
-        </div>
-        <SensorPanel />
-    </div>
+    <SensorPanel />
+    <ThermostatPanel />
+    <HistoryChart />
+    <SpikeLog />
+    <MonthGrid />
 </template>
 
 <script setup>
 import SensorPanel from '@/components/SensorPanel.vue';
-import { useSensorStore } from '@/stores/sensors';
-
-const sensors = useSensorStore();
+import ThermostatPanel from '@/components/ThermostatPanel.vue';
+import HistoryChart from '@/components/HistoryChart.vue';
+import SpikeLog from '@/components/SpikeLog.vue';
+import MonthGrid from '@/components/MonthGrid.vue';
 </script>

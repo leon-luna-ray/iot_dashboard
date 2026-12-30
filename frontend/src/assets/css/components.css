@@ -1,55 +1,22 @@
-@theme {
-    --color-coral: #c2412d;
-}
-
-@layer base {
-    :root {
-        color-scheme: light dark;
-    }
-
-    :focus-visible {
-        @apply outline-2 outline-offset-2 outline-coral dark:outline-stone-100;
-    }
-}
-
 @layer components {
-    .btn {
-        @apply flex p-[0.25rem] rounded-full bg-stone-200 dark:bg-stone-800 cursor-pointer;
+    .label {
+        @apply text-[1.125rem] font-semibold;
     }
 
-    .btn-option {
-        @apply px-[0.75rem] py-[0.375rem] rounded-full text-[0.875rem] font-bold text-stone-600 dark:text-stone-300;
+    .display {
+        @apply text-[5.25rem] leading-none font-extrabold tracking-tight;
     }
 
-    .btn-option.is-active {
-        @apply bg-coral text-white;
+    .tab {
+        @apply min-h-[2.75rem] px-[1rem] bg-fog font-semibold cursor-pointer aria-pressed:bg-accent aria-pressed:text-white;
     }
 
-    .status {
-        @apply flex items-center gap-x-[0.5rem] text-[0.875rem] font-medium;
+    .block-tile {
+        @apply relative flex flex-col justify-between gap-y-[1.25rem] min-w-0 p-[1rem] sm:p-[1.5rem];
     }
 
-    .card {
-        @apply flex flex-col justify-between gap-y-[1.5rem] p-[1.25rem] lg:p-[1.5rem] rounded-2xl bg-white dark:bg-stone-900;
-    }
-
-    .card-lead {
-        @apply bg-coral text-white dark:bg-coral;
-    }
-
-    .card-label {
-        @apply text-[1rem] font-medium;
-    }
-
-    .card-value {
-        @apply font-bold leading-none tracking-tight tabular-nums;
-    }
-
-    .card-unit {
-        @apply block mt-[0.375rem] sm:inline sm:mt-0 sm:ml-[0.375rem] text-[1rem] font-medium tracking-normal text-stone-500 dark:text-stone-400;
-    }
-
-    .text-muted {
-        @apply text-stone-600 dark:text-stone-400;
+    /* The whole tile opens its chart */
+    .tile-button {
+        @apply cursor-pointer outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-6 aria-pressed:underline aria-pressed:underline-offset-4 aria-pressed:decoration-2;
     }
 }
