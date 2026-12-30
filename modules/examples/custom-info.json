@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "module": "radon-reader",
+  "name": "Basement",
+  "expireAfter": 7200,
+  "metrics": ["temperature", {"key": "radon", "label": "Radon", "unit": "Bq/m³"}]
+}

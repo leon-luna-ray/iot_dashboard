@@ -1,8 +1,8 @@
 <template>
-    <section v-if="sensors.thermostat?.now.configured" class="grid lg:grid-cols-[4fr_5fr]" aria-labelledby="thermostat">
+    <section class="grid lg:grid-cols-[4fr_5fr]" :aria-labelledby="`climate-${device.id}`">
         <div class="block-tile lg:p-[2rem]" :class="look">
             <div class="flex flex-wrap justify-between gap-x-[1rem]">
-                <h2 id="thermostat" class="label">Thermostat</h2>
+                <h2 :id="`climate-${device.id}`" class="label">{{ device.name }}</h2>
                 <p v-if="now" class="label">{{ activity }}</p>
             </div>
             <template v-if="now">
@@ -12,7 +12,7 @@
                     <p>{{ details }}</p>
                 </div>
             </template>
-            <p v-else class="h4">Thermostat offline</p>
+            <p v-else class="h4">{{ device.name }} offline</p>
         </div>
 
         <div class="flex flex-col gap-y-[1rem] min-w-0 p-[1rem] sm:p-[1.5rem] lg:p-[2rem]">
@@ -45,52 +45,56 @@ import { RANGES, formatDuration } from '@/utils/readings.js';
 import { plot } from '@/utils/plot.js';
 
 const MODES = { heat: 'Heat', cool: 'Cool', 'heat and cool': 'Heat and cool', 'emergency heat': 'Emergency heat', off: 'Off' };
-const LINES = ['temperature', 'heatTo', 'coolTo'];
+const LINES = ['temperature', 'heat_to', 'cool_to'];
+
+const props = defineProps({ device: { type: Object, required: true } });
 
 const sensors = useSensorStore();
-const now = computed(() => sensors.climate);
+const now = computed(() => sensors.isLive(props.device) ? props.device.values : null);
+const history = computed(() => sensors.histories[props.device.id]);
 const rangeLabel = computed(() => RANGES.find(({ key }) => key === sensors.range).label);
 
 const convert = (value) => sensors.convert('temperature', value);
 const degrees = (value) => value == null ? 'No reading' : `${Math.round(convert(value))}°`;
 
-const activity = computed(() => ({ heating: 'Heating', cooling: 'Cooling' })[now.value.running] ?? 'Idle');
-const look = computed(() => ({
-    heating: 'bg-flame text-on-flame',
-    cooling: 'bg-steel text-on-steel',
-})[now.value?.running] ?? 'bg-fog text-ink');
+const activity = computed(() => now.value.heating ? 'Heating' : now.value.cooling ? 'Cooling' : 'Idle');
+const look = computed(() => {
+    if (now.value?.heating) return 'bg-flame text-on-flame';
+    return now.value?.cooling ? 'bg-steel text-on-steel' : 'bg-fog text-ink';
+});
 
 const target = computed(() => {
-    const { heatTo, coolTo } = now.value;
+    const { heat_to: heatTo, cool_to: coolTo } = now.value;
     if (heatTo != null && coolTo != null && heatTo !== coolTo) return `Heat to ${degrees(heatTo)}, cool to ${degrees(coolTo)}`;
     const only = heatTo ?? coolTo;
     return only == null ? 'No target' : `Set to ${degrees(only)}`;
 });
 const details = computed(() => {
-    const mode = `Mode: ${MODES[now.value.mode] ?? 'Unknown'}`;
-    return now.value.humidity == null ? mode : `${mode}. Humidity ${Math.round(now.value.humidity)}%`;
+    const { mode } = props.device.text ?? {};
+    const { humidity } = now.value;
+    return [mode && `Mode: ${MODES[mode] ?? mode}`, humidity != null && `Humidity ${Math.round(humidity)}%`].filter(Boolean).join('. ');
 });
 
-const extent = computed(() => (sensors.thermostat?.points ?? [])
+const extent = computed(() => (history.value?.points ?? [])
     .flatMap((point) => LINES.map((key) => point[key]))
     .filter((value) => value != null)
     .map(convert));
 const lines = computed(() => {
-    const { points, start, end, step } = sensors.thermostat;
+    const { points, start, end, step } = history.value;
     const draw = (metric) => plot({ points, start, end, step, metric, height: 120, convert, extent: extent.value }).segments.map(({ line }) => line);
     // In single target mode both targets are the same line
-    return { temperature: draw('temperature'), target: [...new Set([...draw('heatTo'), ...draw('coolTo')])] };
+    return { temperature: draw('temperature'), target: [...new Set([...draw('heat_to'), ...draw('cool_to')])] };
 });
 
 const ran = computed(() => {
-    const { heating, cooling } = sensors.thermostat;
+    const { heating, cooling } = history.value.runTime;
     const parts = [];
     if (heating) parts.push(`Heated for ${formatDuration(heating)}`);
     if (cooling) parts.push(`${parts.length ? 'cooled' : 'Cooled'} for ${formatDuration(cooling)}`);
     return parts.join(', ') || 'No heating or cooling';
 });
 const summary = computed(() => {
-    const temperatures = sensors.thermostat.points.filter((p) => p.temperature != null).map((p) => convert(p.temperature));
+    const temperatures = history.value.points.filter((p) => p.temperature != null).map((p) => convert(p.temperature));
     if (!temperatures.length) return 'Target temperature';
     return `Temperature between ${Math.round(Math.min(...temperatures))}° and ${Math.round(Math.max(...temperatures))}° over the last ${rangeLabel.value}`;
 });

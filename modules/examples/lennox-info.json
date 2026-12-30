@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "module": "lennox",
+  "name": "Thermostat",
+  "expireAfter": 300,
+  "metrics": ["temperature", "humidity", "heat_to", "cool_to", "heating", "cooling"]
+}

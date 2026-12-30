@@ -6,6 +6,9 @@ export const METRICS = {
     pm10: { label: 'PM10', unit: 'µg/m³', cuts: [15, 54, 154] },
 };
 
+export const AIR = Object.keys(METRICS);
+export const CLIMATE = ['heat_to', 'cool_to', 'heating', 'cooling'];
+
 export const RANGES = [
     { key: '24h', label: '24 hours' },
     { key: '7d', label: '7 days' },

@@ -9,15 +9,14 @@ import (
 	"strconv"
 	"time"
 
-	"iot_dashboard/internal/collector"
+	"iot_dashboard/internal/device"
+	"iot_dashboard/internal/ingest"
 	"iot_dashboard/internal/store"
-	"iot_dashboard/internal/thermostat"
 )
 
 type API struct {
-	Store      *store.Store
-	Collector  *collector.Collector
-	Thermostat *thermostat.Monitor
+	Store *store.Store
+	Hub   *ingest.Hub
 }
 
 const day = 24 * time.Hour
@@ -31,84 +30,47 @@ var ranges = map[string]struct{ length, step time.Duration }{
 
 func (a *API) Router() *http.ServeMux {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/devices", a.devices)
 	mux.HandleFunc("GET /api/v1/now", a.now)
 	mux.HandleFunc("GET /api/v1/history", a.history)
 	mux.HandleFunc("GET /api/v1/spikes", a.spikes)
 	mux.HandleFunc("GET /api/v1/dayparts", a.dayParts)
-	mux.HandleFunc("GET /api/v1/thermostat", a.thermostat)
 	mux.HandleFunc("GET /api/v1/export.csv", a.export)
 	mux.HandleFunc("GET /api/v1/stream", a.stream)
 	return mux
 }
 
+func (a *API) devices(w http.ResponseWriter, r *http.Request) {
+	list, err := a.Hub.Devices(r.Context())
+	if fail(w, err) {
+		return
+	}
+	send(w, list)
+}
+
+// now returns the last day's figures of a device, next to its live values in /devices.
 func (a *API) now(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	t := time.Now()
-	latest, err := a.Store.Latest(ctx)
+	dev, ok := a.device(w, r)
+	if !ok {
+		return
+	}
+	since := time.Now().Add(-day).Unix()
+	stats, err := a.Store.Stats(r.Context(), dev, since)
 	if fail(w, err) {
 		return
 	}
-	stats, err := a.Store.Stats(ctx, t.Add(-day).Unix())
+	yesterday, err := a.Store.Near(r.Context(), dev, since, 15*time.Minute)
 	if fail(w, err) {
 		return
 	}
-	yesterday, err := a.Store.Near(ctx, t.Add(-day).Unix(), 15*time.Minute)
-	if fail(w, err) {
-		return
-	}
-	send(w, map[string]any{
-		"reading": latest, "stats": stats, "yesterday": yesterday,
-	})
+	send(w, map[string]any{"stats": stats, "yesterday": yesterday})
 }
 
 func (a *API) history(w http.ResponseWriter, r *http.Request) {
-	rg, ok := ranges[r.URL.Query().Get("range")]
+	dev, ok := a.device(w, r)
 	if !ok {
-		http.Error(w, "range must be 24h, 7d or 30d", http.StatusBadRequest)
 		return
 	}
-	end := time.Now()
-	start := end.Add(-rg.length)
-	points, err := a.Store.Series(r.Context(), start.Unix(), int64(rg.step.Seconds()))
-	if fail(w, err) {
-		return
-	}
-	stats, err := a.Store.Stats(r.Context(), start.Unix())
-	if fail(w, err) {
-		return
-	}
-	send(w, map[string]any{
-		"start": start.Unix(), "end": end.Unix(), "step": int64(rg.step.Seconds()), "points": points, "stats": stats,
-	})
-}
-
-func (a *API) spikes(w http.ResponseWriter, r *http.Request) {
-	rg, ok := ranges[r.URL.Query().Get("range")]
-	if !ok {
-		http.Error(w, "range must be 24h, 7d or 30d", http.StatusBadRequest)
-		return
-	}
-	list, err := a.Store.Spikes(r.Context(), time.Now().Add(-rg.length).Unix())
-	if fail(w, err) {
-		return
-	}
-	send(w, list)
-}
-
-func (a *API) dayParts(w http.ResponseWriter, r *http.Request) {
-	loc, err := time.LoadLocation(r.URL.Query().Get("tz"))
-	if err != nil {
-		http.Error(w, "unknown time zone", http.StatusBadRequest)
-		return
-	}
-	list, err := a.Store.DayParts(r.Context(), time.Now().In(loc), 30)
-	if fail(w, err) {
-		return
-	}
-	send(w, list)
-}
-
-func (a *API) thermostat(w http.ResponseWriter, r *http.Request) {
 	rg, ok := ranges[r.URL.Query().Get("range")]
 	if !ok {
 		http.Error(w, "range must be 24h, 7d or 30d", http.StatusBadRequest)
@@ -117,34 +79,80 @@ func (a *API) thermostat(w http.ResponseWriter, r *http.Request) {
 	end := time.Now()
 	start := end.Add(-rg.length)
 	step := int64(rg.step.Seconds())
-	points, err := a.Store.ThermostatSeries(r.Context(), start.Unix(), step)
+	points, err := a.Store.Series(r.Context(), dev, start.Unix(), step)
 	if fail(w, err) {
 		return
 	}
-	heating, cooling, err := a.Store.RunTime(r.Context(), start.Unix())
+	stats, err := a.Store.Stats(r.Context(), dev, start.Unix())
+	if fail(w, err) {
+		return
+	}
+	run, err := a.Store.RunTime(r.Context(), dev, start.Unix())
 	if fail(w, err) {
 		return
 	}
 	send(w, map[string]any{
-		"now": a.Thermostat.State(), "start": start.Unix(), "end": end.Unix(), "step": step,
-		"points": points, "heating": heating, "cooling": cooling,
+		"start": start.Unix(), "end": end.Unix(), "step": step, "points": points, "stats": stats, "runTime": run,
 	})
 }
 
-func (a *API) export(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="home-air.csv"`)
-	c := csv.NewWriter(w)
-	c.Write([]string{"time_utc", "temperature_c", "humidity_percent", "co2_ppm", "pm25_ug_m3", "pm10_ug_m3", "battery_percent"})
-	f := func(v *float64) string {
-		if v == nil {
-			return ""
-		}
-		return strconv.FormatFloat(*v, 'f', -1, 64)
+func (a *API) spikes(w http.ResponseWriter, r *http.Request) {
+	dev, ok := a.device(w, r)
+	if !ok {
+		return
 	}
-	err := a.Store.Each(r.Context(), 0, func(x store.Reading) error {
-		return c.Write([]string{time.Unix(x.Time, 0).UTC().Format(time.RFC3339),
-			f(x.Temperature), f(x.Humidity), f(x.CO2), f(x.PM25), f(x.PM10), f(x.Battery)})
+	rg, ok := ranges[r.URL.Query().Get("range")]
+	if !ok {
+		http.Error(w, "range must be 24h, 7d or 30d", http.StatusBadRequest)
+		return
+	}
+	list, err := a.Store.Spikes(r.Context(), dev, time.Now().Add(-rg.length).Unix())
+	if fail(w, err) {
+		return
+	}
+	send(w, list)
+}
+
+func (a *API) dayParts(w http.ResponseWriter, r *http.Request) {
+	dev, ok := a.device(w, r)
+	if !ok {
+		return
+	}
+	loc, err := time.LoadLocation(r.URL.Query().Get("tz"))
+	if err != nil {
+		http.Error(w, "unknown time zone", http.StatusBadRequest)
+		return
+	}
+	list, err := a.Store.DayParts(r.Context(), dev, time.Now().In(loc), 30)
+	if fail(w, err) {
+		return
+	}
+	send(w, list)
+}
+
+func (a *API) export(w http.ResponseWriter, r *http.Request) {
+	dev, ok := a.device(w, r)
+	if !ok {
+		return
+	}
+	metrics, err := a.Store.Metrics(r.Context(), dev)
+	if fail(w, err) {
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.csv"`, dev))
+	c := csv.NewWriter(w)
+	c.Write(append([]string{"time_utc"}, metrics...))
+	err = a.Store.Each(r.Context(), dev, func(x device.Sample) error {
+		row := []string{time.Unix(x.Time, 0).UTC().Format(time.RFC3339)}
+		for _, m := range metrics {
+			cell := ""
+			if v, ok := x.Values[m]; ok {
+				cell = strconv.FormatFloat(v, 'f', -1, 64)
+			}
+			row = append(row, cell)
+		}
+		return c.Write(row)
 	})
 	c.Flush()
 	if err != nil {
@@ -152,14 +160,24 @@ func (a *API) export(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// stream tells the page when new readings arrive, using server-sent events.
+// device returns the device that a request asks for, or answers with an error.
+func (a *API) device(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.URL.Query().Get("device")
+	if !a.Hub.Has(id) {
+		http.Error(w, "unknown device", http.StatusNotFound)
+		return "", false
+	}
+	return id, true
+}
+
+// stream tells the page when there is something new, using server-sent events.
 func (a *API) stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming not supported", http.StatusInternalServerError)
 		return
 	}
-	updates, stop := a.Collector.Subscribe()
+	updates, stop := a.Hub.Subscribe()
 	defer stop()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
@@ -172,7 +190,7 @@ func (a *API) stream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-updates:
-			fmt.Fprint(w, "event: reading\ndata: {}\n\n")
+			fmt.Fprint(w, "event: update\ndata: {}\n\n")
 		case <-ping.C:
 			fmt.Fprint(w, ": ping\n\n")
 		}

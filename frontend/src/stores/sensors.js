@@ -3,10 +3,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { defineStore } from 'pinia';
 import { setLocalStorage } from '@/utils/localStorage.js';
 import { getWeather } from '@/utils/weather.js';
-import { METRICS, toFahrenheit } from '@/utils/readings.js';
+import { AIR, CLIMATE, METRICS, toFahrenheit } from '@/utils/readings.js';
 
-// The sensor reports once a minute, so five minutes of silence means trouble
-const LIVE_SECONDS = 5 * 60;
 // Older weather than this is hidden instead of shown as current
 const WEATHER_MAX_AGE = 2 * 60 * 60 * 1000;
 
@@ -20,32 +18,45 @@ const readLocalStorage = (key) => {
 
 export const useSensorStore = defineStore('sensors', () => {
     // State
-    const reading = ref(null);
+    const devices = ref([]);
+    const chosen = ref(null);
     const stats = ref({});
-    const yesterday = ref(null);
+    const yesterday = ref({});
+    const histories = ref({});
     const place = ref(null);
     const lastWeather = ref(null);
     const weatherFailed = ref(false);
-    const history = ref(null);
     const spikes = ref([]);
     const dayParts = ref([]);
-    const thermostat = ref(null);
     const loaded = ref(false);
     const failed = ref(false);
     const units = ref('imperial');
-    const metric = ref('pm25');
+    const wantedMetric = ref('pm25');
     const range = ref('24h');
     const clock = ref(new Date());
 
-    const isOnline = computed(() =>
-        reading.value !== null && clock.value.getTime() / 1000 - reading.value.time < LIVE_SECONDS);
+    // The time covers a page that lost the server
+    const isLive = (device) => device.online && clock.value.getTime() / 1000 - device.time < device.expireAfter;
+    const keysOf = (device, wanted) => wanted.filter((key) => device.metrics.some((metric) => metric.key === key));
 
-    // The server clears the readings while the thermostat is offline. The time
-    // covers a page that lost the server.
-    const climate = computed(() => {
-        const now = thermostat.value?.now;
-        return now?.online && clock.value.getTime() / 1000 - now.time < LIVE_SECONDS ? now : null;
+    // The air tiles show one device: the chosen one, or the one that measures the most
+    const airDevices = computed(() => devices.value.filter((device) => keysOf(device, AIR).length));
+    const main = computed(() => airDevices.value.find(({ id }) => id === chosen.value)
+        ?? [...airDevices.value].sort((a, b) => keysOf(b, AIR).length - keysOf(a, AIR).length)[0] ?? null);
+    const mainId = computed(() => main.value?.id);
+    const metrics = computed(() => main.value ? keysOf(main.value, AIR) : []);
+    const metric = computed({
+        get: () => metrics.value.includes(wantedMetric.value) ? wantedMetric.value : metrics.value[0],
+        set: (key) => { wantedMetric.value = key; },
     });
+    const climateDevices = computed(() => devices.value.filter((device) => keysOf(device, CLIMATE).length));
+    // Metrics that no other block shows
+    const extras = computed(() => devices.value.flatMap((device) =>
+        device.metrics.filter(({ key }) => !METRICS[key] && !CLIMATE.includes(key) && key !== 'battery').map((info) => ({ device, info }))));
+
+    const reading = computed(() => main.value?.time ? { time: main.value.time, ...main.value.values } : null);
+    const isOnline = computed(() => main.value !== null && isLive(main.value));
+    const history = computed(() => histories.value[mainId.value] ?? null);
 
     const weather = computed(() =>
         lastWeather.value && clock.value.getTime() - lastWeather.value.fetched < WEATHER_MAX_AGE ? lastWeather.value : null);
@@ -55,26 +66,40 @@ export const useSensorStore = defineStore('sensors', () => {
     const unitFor = (key) => key === 'temperature' ? (isImperial.value ? '°F' : '°C') : METRICS[key].unit;
     const convert = (key, value) =>
         value != null && key === 'temperature' && isImperial.value ? toFahrenheit(value) : value;
-    // Readings fall back to 0 when the sensor has no data
-    const show = (key, value) => value == null ? 0 : Math.round(convert(key, value));
+    const show = (key, value) => value == null ? '–' : Math.round(convert(key, value));
 
     const setUnits = (value) => {
         units.value = value;
         setLocalStorage('units', value);
     };
 
-    const fetchNow = async () => {
+    const setDevice = (id) => {
+        chosen.value = id;
+        setLocalStorage('device', id);
+    };
+
+    const fetchDevices = async () => {
         try {
-            const { data } = await axios.get('/now');
-            reading.value = data.reading;
-            stats.value = data.stats;
-            yesterday.value = data.yesterday;
+            devices.value = (await axios.get('/devices')).data;
             failed.value = false;
         } catch (error) {
             failed.value = true;
-            console.warn('Readings unavailable:', error.message);
+            console.warn('Devices unavailable:', error.message);
         }
         loaded.value = true;
+    };
+
+    const fetchNow = async () => {
+        const device = mainId.value;
+        if (!device) return;
+        try {
+            const { data } = await axios.get('/now', { params: { device } });
+            if (device !== mainId.value) return;
+            stats.value = data.stats;
+            yesterday.value = data.yesterday;
+        } catch (error) {
+            console.warn('Figures unavailable:', error.message);
+        }
     };
 
     const fetchWeather = async () => {
@@ -104,45 +129,58 @@ export const useSensorStore = defineStore('sensors', () => {
     const fetchHistory = async () => {
         const wanted = range.value;
         try {
-            const params = { range: wanted };
-            const [points, list] = await Promise.all([axios.get('/history', { params }), axios.get('/spikes', { params })]);
+            const list = await Promise.all(devices.value.map(async ({ id }) =>
+                [id, (await axios.get('/history', { params: { device: id, range: wanted } })).data]));
             // Ignore an answer for a range that is no longer selected
-            if (wanted !== range.value) return;
-            history.value = points.data;
-            spikes.value = list.data;
+            if (wanted === range.value) histories.value = Object.fromEntries(list);
         } catch (error) {
             console.warn('History unavailable:', error.message);
         }
     };
 
-    const fetchThermostat = async () => {
+    const fetchSpikes = async () => {
+        const device = mainId.value;
         const wanted = range.value;
+        if (!device) return;
         try {
-            const { data } = await axios.get('/thermostat', { params: { range: wanted } });
-            if (wanted === range.value) thermostat.value = data;
+            const { data } = await axios.get('/spikes', { params: { device, range: wanted } });
+            if (device === mainId.value && wanted === range.value) spikes.value = data;
         } catch (error) {
-            console.warn('Thermostat unavailable:', error.message);
+            console.warn('Spikes unavailable:', error.message);
         }
     };
 
     const fetchDayParts = async () => {
+        const device = mainId.value;
+        if (!device) return;
         try {
             const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            dayParts.value = (await axios.get('/dayparts', { params: { tz } })).data;
+            const { data } = await axios.get('/dayparts', { params: { device, tz } });
+            if (device === mainId.value) dayParts.value = data;
         } catch (error) {
             console.warn('Month view unavailable:', error.message);
         }
     };
 
-    const refresh = () => {
+    const refresh = async () => {
+        await fetchDevices();
         fetchNow();
         fetchHistory();
-        fetchThermostat();
+        fetchSpikes();
     };
 
     watch(range, () => {
         fetchHistory();
-        fetchThermostat();
+        fetchSpikes();
+    });
+    watch(mainId, () => {
+        stats.value = {};
+        yesterday.value = {};
+        spikes.value = [];
+        dayParts.value = [];
+        fetchNow();
+        fetchSpikes();
+        fetchDayParts();
     });
 
     let stream;
@@ -153,15 +191,14 @@ export const useSensorStore = defineStore('sensors', () => {
         const savedPlace = readLocalStorage('place');
         if (savedPlace?.name && savedPlace.latitude && savedPlace.longitude) place.value = savedPlace;
         fetchWeather();
+        chosen.value = readLocalStorage('device');
         refresh();
-        fetchDayParts();
         stream = new EventSource(`${axios.defaults.baseURL}/stream`);
-        stream.addEventListener('reading', refresh);
+        stream.addEventListener('update', refresh);
         timers = [
             setInterval(() => { clock.value = new Date(); }, 1000),
             // Covers a dropped stream
-            setInterval(fetchNow, 60 * 1000),
-            setInterval(fetchThermostat, 60 * 1000),
+            setInterval(fetchDevices, 60 * 1000),
             setInterval(fetchDayParts, 15 * 60 * 1000),
             setInterval(fetchWeather, 15 * 60 * 1000),
         ];
@@ -172,7 +209,8 @@ export const useSensorStore = defineStore('sensors', () => {
     });
 
     return {
-        reading, stats, yesterday, place, weather, weatherFailed, history, spikes, dayParts, thermostat, climate, loaded, failed,
-        units, metric, range, clock, isOnline, isImperial, unitFor, convert, show, setUnits, setPlace,
+        loaded, failed, clock, devices, airDevices, climateDevices, extras, mainId, metrics, metric,
+        reading, isOnline, isLive, stats, yesterday, histories, history, spikes, dayParts, range,
+        place, weather, weatherFailed, units, isImperial, unitFor, convert, show, setUnits, setPlace, setDevice,
     };
 });

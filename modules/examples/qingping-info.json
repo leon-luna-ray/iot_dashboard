@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "module": "qingping",
+  "name": "Air sensor",
+  "expireAfter": 300,
+  "metrics": ["temperature", "humidity", "co2", "pm25", "pm10", "battery"]
+}

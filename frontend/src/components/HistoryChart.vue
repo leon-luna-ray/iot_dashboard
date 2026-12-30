@@ -37,7 +37,7 @@
                 <p><strong>Average {{ format(stat.avg) }}</strong></p>
             </template>
             <p v-if="limitY !== null">Dashed line: {{ info.limit }} {{ info.unit }}</p>
-            <p><strong>Battery {{ Math.round(sensors.reading?.battery ?? 0) }}%</strong></p>
+            <p v-if="sensors.reading?.battery != null"><strong>Battery {{ Math.round(sensors.reading.battery) }}%</strong></p>
             <a :href="exportUrl" download class="underline sm:ml-auto">Export CSV</a>
         </div>
     </section>
@@ -51,7 +51,7 @@ import { METRICS, RANGES, formatDay, formatTime } from '@/utils/readings.js';
 import { plot } from '@/utils/plot.js';
 
 const sensors = useSensorStore();
-const exportUrl = `${axios.defaults.baseURL}/export.csv`;
+const exportUrl = computed(() => `${axios.defaults.baseURL}/export.csv?device=${sensors.mainId}`);
 const HEIGHT = 200;
 
 const area = ref(null);

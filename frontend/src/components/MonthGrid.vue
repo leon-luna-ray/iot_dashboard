@@ -5,7 +5,7 @@
                 <h2 class="h3">{{ METRICS[sensors.metric].label }} by time of day</h2>
                 <p class="body-text-1">{{ finding }} Last 30 days, darker means higher.</p>
             </div>
-            <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Last 30 days by time of day">
+            <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Last 30 days by time of day">
                 <table class="w-full min-w-[40rem] table-fixed border-separate border-spacing-[0.25rem] -mx-[0.25rem]">
                     <caption class="sr-only">Average {{ METRICS[sensors.metric].label }} for each part of the day</caption>
                     <colgroup><col class="w-[5.5rem]" /><col v-for="day in days" :key="day.key" /></colgroup>
@@ -49,7 +49,7 @@ const days = computed(() => Array.from({ length: 30 }, (_, i) => {
     };
 }));
 
-const cells = computed(() => Object.fromEntries(sensors.dayParts.map((p) => [`${p.day}/${p.part}`, p[sensors.metric]])));
+const cells = computed(() => Object.fromEntries(sensors.dayParts.map((p) => [`${p.day}/${p.part}`, p.values[sensors.metric]])));
 
 // Air quality has fixed steps. Temperature and humidity are split across the month's own range.
 const cuts = computed(() => {

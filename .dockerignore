@@ -9,4 +9,5 @@
 **/bin
 **/data
 workers
-thermostat
+modules
+mosquitto

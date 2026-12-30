@@ -7,5 +7,4 @@ RUN useradd --system thermostat && mkdir /data && chown thermostat /data
 USER thermostat
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
 VOLUME /data
-EXPOSE 8000
 CMD ["python", "main.py"]

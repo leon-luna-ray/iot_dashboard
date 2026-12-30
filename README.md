@@ -3,7 +3,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/leon-luna-ray/iot_dashboard/dev)](https://github.com/leon-luna-ray/iot_dashboard/commits/dev)
 [![Node version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fleon-luna-ray%2Fiot_dashboard%2Fdev%2Ffrontend%2Fpackage.json&query=%24.engines.node&label=node&color=339933)](./frontend/package.json)
 
-A home dashboard for a Qingping air sensor. It shows the air inside right now, the weather outside, and how the air has changed over the last day, week and month.
+A home dashboard for air sensors and thermostats. It works with Qingping and Lennox iComfort, and other brands can be added as modules. It shows the air inside right now, the weather outside, and how the air has changed over the last day, week and month.
 
 This is a personal project. I use it locally at home, where it runs in Docker on my own Debian server.
 
@@ -29,21 +29,28 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 - **Spike log:** when PM2.5 went above 35 µg/m³ or CO₂ above 1000 ppm, for how long, and the peak.
 - **Month by time of day:** a grid that shows which parts of the day run highest.
 - **Export:** download every saved reading as a CSV file.
-- **Thermostat (optional):** the temperature, target and mode of a Lennox iComfort thermostat, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
+- **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
 - **Units:** switch between °F and °C. The browser remembers your choice.
-- **Works without a sensor:** readings show 0 and the status says "Sensor offline".
+- **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
 - **Light and dark:** follows your device's setting.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works
 
-The Go server asks the Qingping cloud for a new reading every minute, saves it in a SQLite database, and tells open pages about it with server-sent events.
+```
+qingping module ─┐
+lennox module   ─┼─> MQTT broker ─> Go server ─> SQLite ─> page
+your module     ─┘
+```
 
-On the first run it also imports the past readings that Qingping still has. That was at least 60 days when last checked, and it takes a few minutes in the background. If the server was off for a while, it fetches the readings it missed.
+Each module reads one brand of sensor and sends the readings in a shared format to an MQTT broker, [Mosquitto](https://mosquitto.org/). The Go server saves them in a SQLite database and tells open pages about them with server-sent events. If a module stops, only its devices show as offline. While the Go server restarts, the broker keeps the readings for it.
+
+[modules/README.md](modules/README.md) describes the format and how to add a brand.
+
+- **Qingping:** asks the Qingping cloud for a new reading every minute. On the first run it also imports the past readings that Qingping still has. That was at least 60 days when last checked, and it takes a few minutes in the background. If the module was off for a while, it fetches the readings it missed.
+- **Lennox:** reads the thermostat through the Lennox cloud with [lennoxs30api](https://github.com/PeteRager/lennoxs30api), and never changes it. Lennox has no public API for this, so it can stop working when Lennox changes something.
 
 The weather and outdoor air quality come from [Open-Meteo](https://open-meteo.com/), which needs no account. Your browser asks it directly and sends the place you search for and its approximate coordinates. The chosen location is saved in that browser only, so set it once on each device.
-
-The thermostat is optional. A second, small container reads it through the Lennox cloud with [lennoxs30api](https://github.com/PeteRager/lennoxs30api), and the Go server asks that container for the state every minute. Lennox has no public API for this, so it can stop working when Lennox changes something. The rest of the dashboard keeps working without it.
 
 ## Technologies
 
@@ -51,14 +58,16 @@ The thermostat is optional. A second, small container reads it through the Lenno
 - Vue
 - TailwindCSS
 - SQLite
-- Python, for the thermostat
+- MQTT (Mosquitto)
+- Python, for the Lennox module
 - Docker
 
 ## Project structure
 
 - [backend/](backend): the Go server, with the API and the built frontend embedded
 - [frontend/](frontend): the Vue app
-- [thermostat/](thermostat): the container that reads the Lennox thermostat
+- [modules/](modules): the sensor modules and their shared format
+- [mosquitto/](mosquitto): the settings of the MQTT broker
 - [docs/images/](docs/images): README images
 
 ## Run on a Debian home server with Docker
@@ -132,26 +141,29 @@ cd iot_dashboard
 
 Run all the commands below from this folder. Elsewhere, Git answers `not a git repository` and Compose answers `no configuration file provided`.
 
-### 4. Change the settings (optional)
+### 4. Choose the modules
 
-The dashboard runs without any settings. To change some, create a `.env` file next to `compose.yaml` with `nano .env`:
+The dashboard runs without any settings, but it needs a module to show readings. Create a `.env` file next to `compose.yaml` with `nano .env`:
 
 ```sh
+# Modules to run, separated by commas: qingping, lennox
+COMPOSE_PROFILES=qingping,lennox
+
 # Port on the server, 9090 by default
 IOT_PORT=9090
 
-# Qingping sensor credentials
+# For the qingping module
 QP_APP_KEY=xxxx
 QP_APP_SECRET=xxxx
 
-# Lennox account of the thermostat
+# For the lennox module
 LENNOX_EMAIL='you@example.com'
 LENNOX_PASSWORD='xxxx'
 ```
 
 The sensor credentials come from the [Qingping developer site](https://developer.qingping.co/).
 
-The Lennox login is the one for the Lennox Home app. Check that it works in the app first. Keep the single quotes, so that characters like `$` and `#` in the password are read correctly. Leave both lines out if you don't have a Lennox thermostat, and the page hides that section. It is written for the iComfort M30 and uses the Lennox cloud, which the library also supports for the S30 and E30.
+The Lennox login is the one for the Lennox Home app. Check that it works in the app first. Keep the single quotes, so that characters like `$` and `#` in the password are read correctly. The module is written for the iComfort M30 and uses the Lennox cloud, which the library also supports for the S30 and E30.
 
 The `.env` file holds your passwords as plain text, so let only your user read it:
 
@@ -161,6 +173,8 @@ chmod 600 .env
 
 Git ignores this file, so keep a copy of the values somewhere safe. After a change, run `docker compose up -d`.
 
+To turn a module off later, stop it first, for example with `docker compose rm -sf lennox`, and then take it out of `COMPOSE_PROFILES`. The page keeps showing its device as offline, with its history. [Remove the device](modules/README.md#write-a-module) to hide it.
+
 ### 5. Start it
 
 ```sh
@@ -169,9 +183,9 @@ docker compose ps
 curl -I http://localhost:9090
 ```
 
-The first build takes the longest. `ps` should show the service as `Up` and `curl` should show `200 OK`.
+The first build takes the longest. `ps` should show every service as `Up` and `curl` should show `200 OK`.
 
-Open `http://server:9090` from another device on the network. Readings show 0 and the status says "Sensor offline" until a sensor responds. The container starts again by itself after a reboot.
+Open `http://server:9090` from another device on the network. The page says "No sensors yet" until a module sends something. The containers start again by themselves after a reboot.
 
 The dashboard has no login, so keep it on the home network and don't forward its port in the router.
 
@@ -186,6 +200,22 @@ docker image prune
 The last command removes old image layers, and asks first.
 
 Updates keep the history, which is stored apart from the container in a Docker volume named `data`.
+
+#### Update from a version without modules
+
+Before December 30, 2026, the Go server read the sensors itself. If `docker compose config --services` doesn't list `mosquitto`, you have that version.
+
+1. [Back up the history](#7-back-up-the-history).
+2. Run `git pull`.
+3. Add `COMPOSE_PROFILES=qingping,lennox` to `.env`, with only the modules you use. The other settings stay the same.
+4. Start it. `--remove-orphans` removes the old `thermostat` container, which would otherwise interfere with the new one:
+
+   ```sh
+   docker compose up -d --build --remove-orphans
+   docker compose logs iot-dashboard
+   ```
+
+The log says how many saved rows were moved. The old tables stay in the database, so the previous version still works with it.
 
 ### 7. Back up the history
 
@@ -224,11 +254,11 @@ Compose names the volume after the project folder. If yours isn't called `iot_da
 - **`permission denied` on the Docker socket**: use `sudo`, or add your user to the `docker` group (step 2) and log in again.
 - **`port is already allocated` or `address already in use`**: set another `IOT_PORT` (step 4), then run `docker compose up -d`. `sudo ss -tlnp` lists the ports in use.
 - **Works on the server but not on other devices**: check the address with `hostname -I`, and check for a firewall with `sudo ufw status`.
-- **"Sensor offline" with credentials set**: look for errors in the logs, then check that the sensor is online in the Qingping app.
-- **No thermostat section**: check that `LENNOX_EMAIL` and `LENNOX_PASSWORD` are both in `.env`, then run `docker compose up -d`.
-- **"Thermostat offline"**: it can take a minute or two after a start. After that, run `docker compose logs thermostat`:
+- **"No sensors yet"**: check that `COMPOSE_PROFILES` in `.env` names your modules and that `docker compose ps` lists them. Then look at the log of the module, for example with `docker compose logs qingping`.
+- **"Sensor offline"**: look for errors in the log of the module, then check that the sensor is online in the Qingping app.
+- **"Thermostat offline"**: it can take a minute or two after a start. After that, run `docker compose logs lennox`:
   - `Lennox refused the login`: correct the login in `.env` and run `docker compose up -d`. If the login works in the app but not here, the password may contain `&` or `^`, which are known to cause problems. Until a restart, it only tries again every 30 minutes, so that the account isn't locked.
-  - Other Lennox errors: check the thermostat in the Lennox Home app. If it works there, Lennox may have changed something. Look for a newer version of [lennoxs30api](https://github.com/PeteRager/lennoxs30api/releases) and set it in `thermostat/requirements.txt`.
+  - Other Lennox errors: check the thermostat in the Lennox Home app. If it works there, Lennox may have changed something. Look for a newer version of [lennoxs30api](https://github.com/PeteRager/lennoxs30api/releases) and set it in `modules/lennox/requirements.txt`.
 - **No outside weather**: set the location on the page. If it is set, check that the device can reach the internet.
 
 ## Development
@@ -255,9 +285,15 @@ cd frontend && pnpm run dev
 - App: http://localhost:5173
 - API: http://localhost:9090/api/v1/now
 
-For sensor data, copy `backend/.env.example` to `backend/.env` and fill it in. The database is saved in `backend/data/`.
+The database is saved in `backend/data/`.
 
-The thermostat container needs Python 3.14. To run it without Docker, install `thermostat/requirements.txt`, set `LENNOX_EMAIL` and `LENNOX_PASSWORD`, and start `python main.py` in `thermostat/`. The Go server finds it through `THERMOSTAT_URL`.
+For sensor data, copy `backend/.env.example` to `backend/.env` and start a broker that only your computer can reach:
+
+```sh
+docker run --rm -p 127.0.0.1:1883:1883 -v "$PWD/mosquitto/mosquitto.conf":/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2.1-alpine
+```
+
+Then start a module with its settings from step 4 as environment variables: `go run .` in `modules/qingping/`, or `python main.py` in `modules/lennox/` with Python 3.14 and its `requirements.txt` installed. You can also [send messages by hand](modules/README.md#write-a-module).
 
 Run the tests:
 
@@ -266,10 +302,16 @@ cd backend && go test ./...
 ```
 
 ```sh
-cd thermostat && python -m unittest
+cd modules/qingping && go test ./...
+```
+
+```sh
+cd modules/lennox && python -m unittest
 ```
 
 ## Run without Docker
+
+These older steps cover only the Go server and the page. For readings, you also need an MQTT broker and the modules, so Docker is much easier.
 
 ### Prerequisites
 

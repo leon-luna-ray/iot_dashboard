@@ -105,3 +105,7 @@ tmp/
 
 # Python
 __pycache__/
+
+/modules/qingping/qingping
+/modules/*/position.json
+/modules/*/app_id

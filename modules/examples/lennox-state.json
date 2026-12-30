@@ -1,0 +1,6 @@
+{
+  "time": 1798604074,
+  "online": true,
+  "values": {"temperature": 20, "humidity": 40, "heat_to": 25, "heating": 1, "cooling": 0},
+  "text": {"mode": "heat"}
+}

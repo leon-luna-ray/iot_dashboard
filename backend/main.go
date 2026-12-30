@@ -5,12 +5,10 @@ import (
 	"embed"
 	"io/fs"
 	"iot_dashboard/internal/api"
-	"iot_dashboard/internal/collector"
 	"iot_dashboard/internal/config"
-	"iot_dashboard/internal/qingping"
+	"iot_dashboard/internal/ingest"
 	"iot_dashboard/internal/server"
 	"iot_dashboard/internal/store"
-	"iot_dashboard/internal/thermostat"
 	"log"
 	"net/http"
 	"os/signal"
@@ -33,13 +31,13 @@ func main() {
 	}
 	defer db.Close()
 
-	sensor := qingping.New(cfg.QPAuthBase, cfg.QPAPIBase, cfg.QPAppKey, cfg.QPAppSecret)
-	readings := collector.New(sensor, db)
-	go readings.Run(ctx)
-	climate := thermostat.New(cfg.ThermostatURL, db, readings.Notify)
-	go climate.Run(ctx)
+	hub, err := ingest.New(ctx, db)
+	if err != nil {
+		log.Fatalf("Failed to load the devices: %v", err)
+	}
+	go hub.Run(ctx, cfg.MQTTURL)
 
-	router := (&api.API{Store: db, Collector: readings, Thermostat: climate}).Router()
+	router := (&api.API{Store: db, Hub: hub}).Router()
 	router.Handle("/", http.FileServer(http.FS(getStaticFS())))
 
 	if err := server.Start(ctx, cfg, enableCors(router)); err != nil {

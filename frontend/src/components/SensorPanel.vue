@@ -1,6 +1,6 @@
 <template>
-    <section class="grid lg:grid-cols-[4fr_5fr]" aria-label="Current readings">
-        <section class="block-tile bg-lead text-on-lead lg:p-[2rem]">
+    <section class="grid" :class="{ 'lg:grid-cols-[4fr_5fr]': hasTemperature && tiles.length }" aria-label="Current readings">
+        <section v-if="hasTemperature" class="block-tile bg-lead text-on-lead lg:p-[2rem]">
             <div class="flex flex-wrap justify-between gap-x-[1rem] gap-y-[0.25rem]">
                 <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === 'temperature'" @click="select('temperature')">Temperature</button></h2>
                 <p v-if="change" class="label">{{ change }}</p>
@@ -12,8 +12,8 @@
             <p class="body-text-1">{{ summary }}</p>
         </section>
 
-        <div class="grid grid-cols-2">
-            <section v-for="tile in tiles" :key="tile.key" class="block-tile" :class="tile.class">
+        <div v-if="tiles.length" class="grid grid-cols-2">
+            <section v-for="(tile, i) in tiles" :key="tile.key" class="block-tile" :class="[tile.class, { 'col-span-2': tiles.length % 2 && i === tiles.length - 1 }]">
                 <div class="flex flex-wrap justify-between gap-x-[1rem]">
                     <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === tile.key" @click="select(tile.key)">{{ METRICS[tile.key].label }}</button></h2>
                     <p v-if="sensors.isOnline" class="label">{{ describe(tile.key, sensors.reading[tile.key]) }}</p>
@@ -36,16 +36,19 @@ import Sparkline from '@/components/Sparkline.vue';
 
 const sensors = useSensorStore();
 
-const tiles = [
+const TILES = [
     { key: 'humidity', class: 'bg-steel text-on-steel' },
     { key: 'co2', class: 'bg-flame text-on-flame' },
     { key: 'pm25', class: 'bg-peach text-on-peach' },
     { key: 'pm10', class: 'bg-fog text-ink' },
 ];
+const tiles = computed(() => TILES.filter(({ key }) => sensors.metrics.includes(key)));
+const hasTemperature = computed(() => sensors.metrics.includes('temperature'));
 
 // The small charts always show a day, whatever range the big chart is on
 const day = shallowRef(null);
-watch(() => sensors.history, (history) => {
+watch(() => [sensors.mainId, sensors.history], ([id, history], [oldId] = []) => {
+    if (id !== oldId) day.value = null;
     if (!history || history.step !== 300) return;
     const { points, start, end, step } = history;
     day.value = { points, start, end, step };

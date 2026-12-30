@@ -2,26 +2,49 @@ services:
   iot-dashboard:
     build: .
     restart: unless-stopped
+    depends_on:
+      - mosquitto
     ports:
       - "${IOT_PORT:-9090}:9090"
-    # Optional, set in a .env file next to this one.
-    # Without credentials the dashboard still runs and shows zeros.
     environment:
-      QP_AUTH_API_BASE: ${QP_AUTH_API_BASE:-https://oauth.cleargrass.com/oauth2}
-      QP_API_BASE: ${QP_API_BASE:-https://apis.cleargrass.com/v1/apis}
-      QP_APP_KEY: ${QP_APP_KEY:-}
-      QP_APP_SECRET: ${QP_APP_SECRET:-}
-      THERMOSTAT_URL: http://thermostat:8000
+      MQTT_URL: tcp://mosquitto:1883
     # Saved readings. "docker compose down -v" deletes them.
     volumes:
       - data:/data
 
-  # Reads a Lennox thermostat. Without a login it stays idle.
-  # It has no ports on purpose, only the dashboard can reach it.
-  thermostat:
-    build: ./thermostat
+  # Passes readings from the modules to the dashboard. It has no ports on
+  # purpose, so only the containers in this project can reach it.
+  mosquitto:
+    image: eclipse-mosquitto:2.1-alpine
     restart: unless-stopped
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto:/mosquitto/data
+
+  # Modules. COMPOSE_PROFILES in .env chooses which ones run.
+  qingping:
+    profiles: [qingping]
+    build: ./modules/qingping
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
     environment:
+      MQTT_URL: tcp://mosquitto:1883
+      QP_AUTH_API_BASE: ${QP_AUTH_API_BASE:-https://oauth.cleargrass.com/oauth2}
+      QP_API_BASE: ${QP_API_BASE:-https://apis.cleargrass.com/v1/apis}
+      QP_APP_KEY: ${QP_APP_KEY:-}
+      QP_APP_SECRET: ${QP_APP_SECRET:-}
+    volumes:
+      - qingping:/data
+
+  lennox:
+    profiles: [lennox]
+    build: ./modules/lennox
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      MQTT_URL: tcp://mosquitto:1883
       LENNOX_EMAIL: ${LENNOX_EMAIL:-}
       LENNOX_PASSWORD: ${LENNOX_PASSWORD:-}
     volumes:
@@ -29,4 +52,7 @@ services:
 
 volumes:
   data:
+  mosquitto:
+  qingping:
+  # Used by the lennox module. The name is older than the modules.
   thermostat:
