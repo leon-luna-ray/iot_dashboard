@@ -16,6 +16,12 @@
                 <button class="tab" :aria-pressed="!sensors.isImperial" @click="sensors.setUnits('metric')">°C</button>
             </div>
             <p role="status">{{ status }}</p>
+            <div v-if="sensors.airDevices.length > 1">
+                <label for="device" class="block">Air readings from</label>
+                <select id="device" :value="sensors.mainId" class="min-h-[2.75rem] px-[0.75rem] text-[1rem] bg-page border border-muted" @change="sensors.setDevice($event.target.value)">
+                    <option v-for="device in sensors.airDevices" :key="device.id" :value="device.id">{{ device.name }}</option>
+                </select>
+            </div>
         </div>
     </header>
 </template>
@@ -40,6 +46,7 @@ const date = computed(() => sensors.clock.toLocaleDateString([], { weekday: 'lon
 const status = computed(() => {
     if (!sensors.loaded) return 'Loading';
     if (sensors.failed) return 'Server not responding';
+    if (!sensors.devices.length) return 'No sensors yet';
     if (!sensors.reading) return 'Sensor offline';
     const at = formatTime(sensors.reading.time);
     if (sensors.isOnline) return `Sensor live, ${at}`;

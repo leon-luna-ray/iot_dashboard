@@ -8,14 +8,10 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DataDir     string
-	QPAppKey    string
-	QPAppSecret string
-	QPAuthBase  string
-	QPAPIBase   string
-	// Address of the thermostat container, empty without one
-	ThermostatURL string
+	Port    string
+	DataDir string
+	// Address of the MQTT broker, empty to run without sensors
+	MQTTURL string
 }
 
 func LoadConfig() *Config {
@@ -24,13 +20,9 @@ func LoadConfig() *Config {
 	}
 
 	return &Config{
-		Port:          "9090",
-		DataDir:       env("DATA_DIR", "./data"),
-		QPAppKey:      os.Getenv("QP_APP_KEY"),
-		QPAppSecret:   os.Getenv("QP_APP_SECRET"),
-		QPAuthBase:    env("QP_AUTH_API_BASE", "https://oauth.cleargrass.com/oauth2"),
-		QPAPIBase:     env("QP_API_BASE", "https://apis.cleargrass.com/v1/apis"),
-		ThermostatURL: os.Getenv("THERMOSTAT_URL"),
+		Port:    "9090",
+		DataDir: env("DATA_DIR", "./data"),
+		MQTTURL: os.Getenv("MQTT_URL"),
 	}
 }
 

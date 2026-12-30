@@ -1,21 +1,43 @@
-"""Reads a Lennox thermostat through the Lennox cloud and serves its state as JSON.
+"""Reads a Lennox thermostat through the Lennox cloud and sends its state to the
+dashboard, in the format that /modules/README.md describes.
 
 It only reads. Nothing here changes the thermostat. Temperatures are Celsius.
 """
 
 import asyncio
+import json
 import logging
 import os
 import re
+import signal
 import time
 from contextlib import suppress
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from aiohttp import web
+import aiomqtt
 from lennoxs30api import EC_LOGIN, EC_UNAUTHORIZED, S30Exception, s30api_async
 from lennoxs30api.s30api_async import LENNOX_BAD_STATUS
 
-PORT = 8000
+MODULE = "lennox"
+# History is stored under this id, so it must never change
+DEVICE = "lennox"
+STATUS_TOPIC = f"home/modules/{MODULE}/status"
+INFO_TOPIC = f"home/devices/{DEVICE}/info"
+STATE_TOPIC = f"home/devices/{DEVICE}/state"
+INFO = {
+    "version": 1,
+    "module": MODULE,
+    "name": "Thermostat",
+    "expireAfter": 300,
+    "metrics": ["temperature", "humidity", "heat_to", "cool_to", "heating", "cooling"],
+}
+
+# The state goes out this often, and within a few seconds of a change
+SEND_EVERY = 60
+CHECK_EVERY = 5
+BROKER_RETRY = 10
+
 PUMP_EVERY = 15
 PRESENCE_EVERY = 5 * 60
 # No successful request to Lennox for this long means offline
@@ -46,13 +68,18 @@ def targets(zone, single):
 
 def describe(zone, single):
     heat_to, cool_to = targets(zone, single)
-    return {
+    values = {
         "temperature": None if zone.temperatureStatus in LENNOX_BAD_STATUS else celsius(zone.temperature),
         "humidity": None if zone.humidityStatus in LENNOX_BAD_STATUS else zone.humidity,
-        "heatTo": celsius(heat_to),
-        "coolTo": celsius(cool_to),
-        "mode": zone.systemMode,
-        "running": zone.tempOperation,
+        "heat_to": celsius(heat_to),
+        "cool_to": celsius(cool_to),
+        "heating": int(zone.tempOperation == "heating"),
+        "cooling": int(zone.tempOperation == "cooling"),
+    }
+    return {
+        "online": True,
+        "values": {key: value for key, value in values.items() if value is not None},
+        "text": {"mode": zone.systemMode} if zone.systemMode else {},
     }
 
 
@@ -77,9 +104,7 @@ class Thermostat:
         self.last_contact = None
 
     def state(self):
-        if self.api is None:
-            return {"configured": False, "online": False}
-        offline = {"configured": True, "online": False}
+        offline = {"online": False}
         if self.last_contact is None or time.monotonic() - self.last_contact > STALE_AFTER:
             return offline
         for system in self.api.system_list:
@@ -87,7 +112,7 @@ class Thermostat:
                 continue
             for zone in system.zone_list:
                 if zone.is_zone_active() and not zone.is_zone_disabled:
-                    return {"configured": True, "online": True, **describe(zone, system.single_setpoint_mode)}
+                    return describe(zone, system.single_setpoint_mode)
         return offline
 
     async def run(self):
@@ -135,51 +160,71 @@ class Thermostat:
             await asyncio.sleep(PUMP_EVERY)
 
 
-def connect():
-    email, password = os.getenv("LENNOX_EMAIL"), os.getenv("LENNOX_PASSWORD")
-    if not email or not password:
-        log.info("No Lennox login set, staying idle")
-        return None
-    return s30api_async.cloud(
+async def send(thermostat, client):
+    """Sends the state to the broker until the connection breaks."""
+    await client.publish(STATUS_TOPIC, "online", qos=1, retain=True)
+    await client.publish(INFO_TOPIC, json.dumps(INFO), qos=1, retain=True)
+    sent, sent_at = None, 0
+    while True:
+        state = thermostat.state()
+        if state != sent or time.monotonic() - sent_at >= SEND_EVERY:
+            await client.publish(STATE_TOPIC, json.dumps({"time": int(time.time()), **state}), qos=1, retain=True)
+            sent, sent_at = state, time.monotonic()
+        # No messages come in, but waiting for one notices a lost connection at once
+        with suppress(TimeoutError):
+            await asyncio.wait_for(anext(client.messages), CHECK_EVERY)
+
+
+async def keep_sending(thermostat, url):
+    broker = urlsplit(url)
+    while True:
+        try:
+            # The broker sends the will by itself if this module dies
+            will = aiomqtt.Will(STATUS_TOPIC, "offline", qos=1, retain=True)
+            async with aiomqtt.Client(broker.hostname, broker.port or 1883, identifier=MODULE, will=will) as client:
+                log.info("Connected to the MQTT broker")
+                try:
+                    await send(thermostat, client)
+                except asyncio.CancelledError:
+                    await client.publish(STATUS_TOPIC, "offline", qos=1, retain=True)
+                    raise
+        except aiomqtt.MqttError as error:
+            log.warning("MQTT broker: %s", error)
+        await asyncio.sleep(BROKER_RETRY)
+
+
+async def run(email, password):
+    api = s30api_async.cloud(
         email,
         password,
         cloud_api_version="v2",
         app_id=load_app_id(os.getenv("DATA_DIR", ".")),
         message_debug_logging=False,
     )
+    thermostat = Thermostat(api)
+    try:
+        await asyncio.gather(thermostat.run(), keep_sending(thermostat, os.getenv("MQTT_URL", "tcp://localhost:1883")))
+    finally:
+        with suppress(Exception):
+            await asyncio.wait_for(api.shutdown(), 5)
 
 
-async def lifespan(app):
-    thermostat = app[THERMOSTAT]
-    if thermostat.api is None:
-        yield
-        return
-    task = asyncio.create_task(thermostat.run())
-    yield
-    task.cancel()
-    with suppress(asyncio.CancelledError):
-        await task
-    with suppress(Exception):
-        await asyncio.wait_for(thermostat.api.shutdown(), 5)
-
-
-THERMOSTAT = web.AppKey("thermostat", Thermostat)
-
-
-async def get_state(request):
-    return web.json_response(request.app[THERMOSTAT].state())
-
-
-def main():
+async def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     # The library logs server answers, which can hold account details
     logging.getLogger("lennoxs30api").setLevel(logging.CRITICAL + 1)
-    app = web.Application()
-    app[THERMOSTAT] = Thermostat(connect())
-    app.router.add_get("/state", get_state)
-    app.cleanup_ctx.append(lifespan)
-    web.run_app(app, port=PORT, access_log=None, print=None)
+
+    email, password = os.getenv("LENNOX_EMAIL"), os.getenv("LENNOX_PASSWORD")
+    if email and password:
+        task = asyncio.create_task(run(email, password))
+    else:
+        log.info("Set LENNOX_EMAIL and LENNOX_PASSWORD, then start again")
+        task = asyncio.create_task(asyncio.Event().wait())
+    for name in (signal.SIGINT, signal.SIGTERM):
+        asyncio.get_running_loop().add_signal_handler(name, task.cancel)
+    with suppress(asyncio.CancelledError):
+        await task
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

@@ -1,13 +1,17 @@
 import asyncio
+import json
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from lennoxs30api import S30Exception
 
-from main import STALE_AFTER, Thermostat, describe, load_app_id, login_rejected
+from main import INFO, INFO_TOPIC, STALE_AFTER, STATE_TOPIC, STATUS_TOPIC, Thermostat, describe, load_app_id, login_rejected, send
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
 def make_zone(**values):
@@ -26,10 +30,10 @@ def make_thermostat(zone, status="online"):
 
 class DescribeTest(unittest.TestCase):
     def check(self, mode, single, heat, cool):
-        got = describe(make_zone(systemMode=mode), single)
-        for key, want in (("heatTo", heat), ("coolTo", cool)):
+        got = describe(make_zone(systemMode=mode), single)["values"]
+        for key, want in (("heat_to", heat), ("cool_to", cool)):
             if want is None:
-                self.assertIsNone(got[key], mode)
+                self.assertNotIn(key, got, mode)
             else:
                 self.assertAlmostEqual(got[key] * 9 / 5 + 32, want, msg=mode)
 
@@ -46,22 +50,19 @@ class DescribeTest(unittest.TestCase):
         self.check("off", True, None, None)
 
     def test_failed_sensor_has_no_value(self):
-        got = describe(make_zone(humidityStatus="error"), False)
-        self.assertIsNone(got["humidity"])
+        got = describe(make_zone(humidityStatus="error"), False)["values"]
+        self.assertNotIn("humidity", got)
         self.assertAlmostEqual(got["temperature"], 21.11, places=2)
 
 
 class StateTest(unittest.TestCase):
-    def test_not_configured(self):
-        self.assertEqual(Thermostat(None).state(), {"configured": False, "online": False})
-
     def test_online(self):
         got = make_thermostat(make_zone()).state()
         self.assertTrue(got["online"])
-        self.assertEqual(got["running"], "heating")
+        self.assertEqual((got["values"]["heating"], got["values"]["cooling"]), (1, 0))
 
     def test_offline_hides_old_values(self):
-        offline = {"configured": True, "online": False}
+        offline = {"online": False}
         self.assertEqual(make_thermostat(make_zone(), "offline").state(), offline)
         self.assertEqual(make_thermostat(make_zone(temperature=None)).state(), offline)
         stale = make_thermostat(make_zone())
@@ -92,6 +93,23 @@ class PumpTest(unittest.TestCase):
         self.assertEqual(caught.exception.error_code, 401)
         self.assertEqual(system.update_system_online_cloud.await_count, 1)
         self.assertTrue(thermostat.state()["online"])
+
+
+class SendTest(unittest.TestCase):
+    def test_messages_match_the_examples(self):
+        thermostat = make_thermostat(make_zone(temperature=68, humidity=40, hsp=77))
+        messages = AsyncMock()
+        messages.__anext__.side_effect = [TimeoutError, TimeoutError, asyncio.CancelledError]
+        client = SimpleNamespace(publish=AsyncMock(), messages=messages)
+        # Three rounds without a change send the state once
+        with patch("main.time.time", lambda: 1798604074.9):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(send(thermostat, client))
+        sent = [call.args for call in client.publish.await_args_list]
+        self.assertEqual([topic for topic, _ in sent], [STATUS_TOPIC, INFO_TOPIC, STATE_TOPIC])
+        self.assertTrue(all(call.kwargs == {"qos": 1, "retain": True} for call in client.publish.await_args_list))
+        self.assertEqual(INFO, json.loads((EXAMPLES / "lennox-info.json").read_text()))
+        self.assertEqual(json.loads(sent[2][1]), json.loads((EXAMPLES / "lennox-state.json").read_text()))
 
 
 if __name__ == "__main__":

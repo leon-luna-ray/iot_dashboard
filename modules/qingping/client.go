@@ -1,5 +1,4 @@
-// Package qingping reads air sensor data from the Qingping cloud API.
-package qingping
+package main
 
 import (
 	"context"
@@ -12,13 +11,12 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"iot_dashboard/internal/store"
 )
 
-// PageSize is the most readings the history endpoint returns per request.
-const PageSize = 200
+// pageSize is the most readings the history endpoint returns per request.
+const pageSize = 200
 
+// Client reads air sensor data from the Qingping cloud API.
 type Client struct {
 	authBase, apiBase, key, secret string
 	http                           *http.Client
@@ -28,7 +26,7 @@ type Client struct {
 	expiry time.Time
 }
 
-func New(authBase, apiBase, key, secret string) *Client {
+func NewClient(authBase, apiBase, key, secret string) *Client {
 	return &Client{
 		authBase: authBase, apiBase: apiBase, key: key, secret: secret,
 		http: &http.Client{Timeout: 15 * time.Second},
@@ -51,24 +49,26 @@ type sample struct {
 	Battery     value `json:"battery"`
 }
 
-func (s sample) reading() (store.Reading, bool) {
+func (s sample) reading() (Reading, bool) {
 	if s.Timestamp.Value == nil {
-		return store.Reading{}, false
+		return Reading{}, false
 	}
-	return store.Reading{
-		Time:        int64(*s.Timestamp.Value),
-		Temperature: s.Temperature.Value,
-		Humidity:    s.Humidity.Value,
-		CO2:         s.CO2.Value,
-		PM25:        s.PM25.Value,
-		PM10:        s.PM10.Value,
-		Battery:     s.Battery.Value,
-	}, true
+	r := Reading{Time: int64(*s.Timestamp.Value), Values: map[string]float64{}}
+	// Not every sensor measures everything
+	for key, v := range map[string]*float64{
+		"temperature": s.Temperature.Value, "humidity": s.Humidity.Value, "co2": s.CO2.Value,
+		"pm25": s.PM25.Value, "pm10": s.PM10.Value, "battery": s.Battery.Value,
+	} {
+		if v != nil {
+			r.Values[key] = *v
+		}
+	}
+	return r, true
 }
 
 // Latest returns the newest reading and the MAC address of the sensor it came
 // from. An account can list devices that never reported, so those are skipped.
-func (c *Client) Latest(ctx context.Context) (mac string, r store.Reading, err error) {
+func (c *Client) Latest(ctx context.Context) (mac string, r Reading, err error) {
 	var res struct {
 		Devices []struct {
 			Info struct {
@@ -94,8 +94,8 @@ func (c *Client) Latest(ctx context.Context) (mac string, r store.Reading, err e
 	return
 }
 
-// History returns up to PageSize readings between two Unix times.
-func (c *Client) History(ctx context.Context, mac string, start, end int64) ([]store.Reading, error) {
+// History returns up to pageSize readings between two Unix times.
+func (c *Client) History(ctx context.Context, mac string, start, end int64) ([]Reading, error) {
 	var res struct {
 		Data []sample `json:"data"`
 	}
@@ -103,12 +103,12 @@ func (c *Client) History(ctx context.Context, mac string, start, end int64) ([]s
 		"mac":        {mac},
 		"start_time": {strconv.FormatInt(start, 10)},
 		"end_time":   {strconv.FormatInt(end, 10)},
-		"limit":      {strconv.Itoa(PageSize)},
+		"limit":      {strconv.Itoa(pageSize)},
 	}
 	if err := c.get(ctx, "/devices/data", q, &res); err != nil {
 		return nil, err
 	}
-	out := make([]store.Reading, 0, len(res.Data))
+	out := make([]Reading, 0, len(res.Data))
 	for _, s := range res.Data {
 		if r, ok := s.reading(); ok {
 			out = append(out, r)
