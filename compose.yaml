@@ -1,0 +1,13 @@
+services:
+  iot-dashboard:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${IOT_PORT:-9090}:9090"
+    # Optional, set in a .env file next to this one.
+    # Without credentials the dashboard still runs and shows zeros.
+    environment:
+      QP_AUTH_API_BASE: ${QP_AUTH_API_BASE:-https://oauth.cleargrass.com/oauth2}
+      QP_API_BASE: ${QP_API_BASE:-https://apis.cleargrass.com/v1/apis}
+      QP_APP_KEY: ${QP_APP_KEY:-}
+      QP_APP_SECRET: ${QP_APP_SECRET:-}
