@@ -40,8 +40,7 @@ func fetchDevices(tm *TokenManager, qpAPIBase string) ([]byte, int, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -69,7 +68,10 @@ func bindDevice() error {
 		return fmt.Errorf("invalid QP_PRODUCT_ID: %v", err)
 	}
 
-	tm := NewTokenManager()
+	tm, err := NewTokenManager()
+	if err != nil {
+		return err
+	}
 	token, err := tm.GetToken()
 	if err != nil {
 		return fmt.Errorf("failed to get token: %v", err)
@@ -99,8 +101,7 @@ func bindDevice() error {
 	req.Header.Set("Content-Type", "application/json")
 
 	// Send request
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("bind request failed: %v", err)
 	}
@@ -115,10 +116,14 @@ func bindDevice() error {
 }
 
 func sensorsHandler(w http.ResponseWriter, r *http.Request) {
-	tm := NewTokenManager()
+	tm, err := NewTokenManager()
+	if err != nil {
+		http.Error(w, "Sensor not configured", http.StatusServiceUnavailable)
+		return
+	}
 	qpAPIBase := os.Getenv("QP_API_BASE")
 	if qpAPIBase == "" {
-		http.Error(w, "QP_API_BASE not configured", http.StatusInternalServerError)
+		http.Error(w, "QP_API_BASE not configured", http.StatusServiceUnavailable)
 		return
 	}
 

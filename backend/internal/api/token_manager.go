@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,27 +25,30 @@ type TokenManager struct {
 var (
 	tokenManager *TokenManager
 	once         sync.Once
+
+	// Shared client, so a slow sensor API can't hang a request forever
+	httpClient = &http.Client{Timeout: 10 * time.Second}
+
+	errNotConfigured = errors.New("missing required environment variables: QP_APP_KEY, QP_APP_SECRET, QP_AUTH_API_BASE")
 )
 
-func NewTokenManager() *TokenManager {
+func NewTokenManager() (*TokenManager, error) {
 	once.Do(func() {
 		tokenManager = &TokenManager{
 			appKey:    os.Getenv("QP_APP_KEY"),
 			appSecret: os.Getenv("QP_APP_SECRET"),
 			authURL:   os.Getenv("QP_AUTH_API_BASE") + "/token",
 		}
-
-		// Validate configuration
-		if tokenManager.appKey == "" || tokenManager.appSecret == "" || tokenManager.authURL == "/token" {
-			log.Fatal("Missing required environment variables: QP_APP_KEY, QP_APP_SECRET, QP_AUTH_API_BASE")
-		}
 	})
-	return tokenManager
+
+	// Validate configuration
+	if tokenManager.appKey == "" || tokenManager.appSecret == "" || tokenManager.authURL == "/token" {
+		return nil, errNotConfigured
+	}
+	return tokenManager, nil
 }
 
 func (tm *TokenManager) fetchToken() error {
-	client := &http.Client{}
-
 	// Prepare form data
 	formData := url.Values{}
 	formData.Set("grant_type", "client_credentials")
@@ -62,7 +64,7 @@ func (tm *TokenManager) fetchToken() error {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	// Send request
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}
