@@ -257,7 +257,7 @@ Compose names the volume after the project folder. If yours isn't called `iot_da
 - **"No sensors yet"**: check that `COMPOSE_PROFILES` in `.env` names your modules and that `docker compose ps` lists them. Then look at the log of the module, for example with `docker compose logs qingping`.
 - **"Sensor offline"**: look for errors in the log of the module, then check that the sensor is online in the Qingping app.
 - **"Thermostat offline"**: it can take a minute or two after a start. After that, run `docker compose logs lennox`:
-  - `Lennox refused the login`: correct the login in `.env` and run `docker compose up -d`. If the login works in the app but not here, the password may contain `&` or `^`, which are known to cause problems. Until a restart, it only tries again every 30 minutes, so that the account isn't locked.
+  - `Lennox refused the login`: correct the login in `.env` and run `docker compose up -d`. Use the login that works in the Lennox Home app, and keep the single quotes around the password. Until a restart, it only tries again every 30 minutes, so that the account isn't locked.
   - Other Lennox errors: check the thermostat in the Lennox Home app. If it works there, Lennox may have changed something. Look for a newer version of [lennoxs30api](https://github.com/PeteRager/lennoxs30api/releases) and set it in `modules/lennox/requirements.txt`.
 - **No outside weather**: set the location on the page. If it is set, check that the device can reach the internet.
 
