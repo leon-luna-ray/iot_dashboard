@@ -11,6 +11,30 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 
 ![Dashboard with the time and outside weather above a large graphite temperature block, smaller blocks in grey, orange and peach for the other readings, and a chart](./docs/images/dashboard.png)
 
+## Quick start
+
+To run it on your own computer and open it from any device on the home network. [Docker](https://docs.docker.com/get-started/get-docker/) must be running.
+
+```sh
+git clone https://github.com/leon-luna-ray/iot_dashboard.git
+cd iot_dashboard
+docker compose up -d --build
+```
+
+The first build takes a few minutes. Then open:
+
+- **On this computer:** http://localhost:9090
+- **On a phone or another computer:** `http://ADDRESS:9090`, with this computer's address. To find it, run `ipconfig getifaddr en0` on a Mac or `hostname -I` on Linux.
+
+The page says "No sensors yet" until you add your sensors in a `.env` file, as described in [Choose the modules](#4-choose-the-modules). Then run `docker compose up -d --build` again.
+
+| Task | Command |
+| --- | --- |
+| Update | `git pull`, then `docker compose up -d --build` |
+| Stop, and keep the history | `docker compose down` |
+
+The dashboard has no login, so keep it on the home network. To keep it running all the time, use the [server guide](#run-on-a-debian-home-server-with-docker).
+
 ## Screenshots
 
 ### Dark mode
