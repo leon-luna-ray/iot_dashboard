@@ -1,5 +1,5 @@
 <template>
-    <section class="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-px" aria-label="Other readings">
+    <section class="plates grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-[max(1px,var(--seam-width))]" aria-label="Other readings">
         <div v-for="{ device, info } in sensors.extras" :key="`${device.id}/${info.key}`" class="block-tile bg-fog">
             <div class="flex flex-wrap justify-between gap-x-[1rem]">
                 <h2 class="label">{{ info.label }}</h2>

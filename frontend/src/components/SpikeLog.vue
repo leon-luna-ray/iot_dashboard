@@ -5,7 +5,7 @@
             <p class="text-muted">PM2.5 above 35 or CO₂ above 1,000</p>
         </div>
         <ul v-if="sensors.spikes.length" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-[1rem]">
-            <li v-for="spike in shown" :key="`${spike.metric}${spike.start}`" class="p-[1.25rem] bg-fog">
+            <li v-for="spike in shown" :key="`${spike.metric}${spike.start}`" class="p-[1.25rem] bg-fog rounded-plate inset-ring inset-ring-edge">
                 <p class="h4">{{ METRICS[spike.metric].label }} hit {{ Math.round(spike.peak) }}</p>
                 <p>{{ formatTime(spike.start) }} {{ formatDay(spike.start, sensors.clock) }}, for {{ formatDuration(spike.end - spike.start) }}</p>
             </li>

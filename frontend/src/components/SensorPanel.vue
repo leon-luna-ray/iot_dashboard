@@ -1,5 +1,5 @@
 <template>
-    <section class="grid" :class="{ 'lg:grid-cols-[4fr_5fr]': hasTemperature && tiles.length }" aria-label="Current readings">
+    <section class="plates grid" :class="{ 'lg:grid-cols-[4fr_5fr]': hasTemperature && tiles.length }" aria-label="Current readings">
         <section v-if="hasTemperature" class="block-tile bg-lead text-on-lead lg:p-[2rem]">
             <div class="flex flex-wrap justify-between gap-x-[1rem] gap-y-[0.25rem]">
                 <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === 'temperature'" @click="select('temperature')">Temperature</button></h2>
@@ -12,7 +12,7 @@
             <p class="body-text-1">{{ summary }}</p>
         </section>
 
-        <div v-if="tiles.length" class="grid grid-cols-2">
+        <div v-if="tiles.length" class="grid grid-cols-2 gap-seam">
             <section v-for="(tile, i) in tiles" :key="tile.key" class="block-tile" :class="[tile.class, { 'col-span-2': tiles.length % 2 && i === tiles.length - 1 }]">
                 <div class="flex flex-wrap justify-between gap-x-[1rem]">
                     <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === tile.key" @click="select(tile.key)">{{ METRICS[tile.key].label }}</button></h2>

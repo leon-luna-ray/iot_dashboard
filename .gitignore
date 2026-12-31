@@ -109,3 +109,8 @@ __pycache__/
 /modules/qingping/qingping
 /modules/*/position.json
 /modules/*/app_id
+
+# Demo site
+/demo/public/
+.cloudflare/
+.wrangler/

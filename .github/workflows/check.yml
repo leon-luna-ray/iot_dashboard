@@ -1,0 +1,93 @@
+name: Check build
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Page and Go server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: demo/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: demo/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # The Go server embeds the page, so the page comes first
+      - run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: go vet ./... && go test ./...
+        working-directory: backend
+
+  qingping:
+    name: Qingping module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: modules/qingping/go.mod
+          cache-dependency-path: modules/qingping/go.sum
+      - run: go vet ./... && go test ./...
+        working-directory: modules/qingping
+
+  lennox:
+    name: Lennox module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: modules/lennox/requirements.txt
+      - run: pip install -r requirements.txt
+        working-directory: modules/lennox
+      - run: python -m unittest
+        working-directory: modules/lennox
+
+  demo:
+    name: Demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: demo/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: demo/.nvmrc
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            demo/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+        working-directory: frontend
+      - run: pnpm install --frozen-lockfile
+        working-directory: demo
+      - run: pnpm test
+        working-directory: demo
+      - run: pnpm build
+        working-directory: demo
+      - run: pnpm exec cf deploy --prebuilt --dry-run
+        working-directory: demo

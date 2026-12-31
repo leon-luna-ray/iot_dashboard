@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/outfit";
+@import "@fontsource-variable/oxanium";
 
 @import './theme.css';
 @import './base.css';

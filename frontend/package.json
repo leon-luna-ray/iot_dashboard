@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build --mode demo --outDir ../demo/public --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/oxanium": "^6.0.0",
     "@tailwindcss/vite": "^4.0.0",
     "axios": "^1.7.9",
     "pinia": "^2.3.1",

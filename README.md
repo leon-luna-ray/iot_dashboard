@@ -5,6 +5,8 @@
 
 A home dashboard for air sensors and thermostats. It works with Qingping and Lennox iComfort, and other brands can be added as modules. It shows the air inside right now, the weather outside, and how the air has changed over the last day, week and month.
 
+**Try it:** [iot-dashboard-demo.rayluna.workers.dev](https://iot-dashboard-demo.rayluna.workers.dev/). This site is only a demo: its readings are made up, and it isn't connected to any real sensors.
+
 This is a personal project. I use it locally at home, where it runs in Docker on my own Debian server.
 
 ![Dashboard with the time and outside weather above a large graphite temperature block, smaller blocks in grey, orange and peach for the other readings, and a chart](./docs/images/dashboard.png)
@@ -14,6 +16,12 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 ### Dark mode
 
 ![The same dashboard in dark mode](./docs/images/dashboard-dark.png)
+
+### Futuristic theme
+
+| Light | Dark |
+|---|---|
+| ![Dashboard in the Futuristic theme, with white and grey rounded blocks on black](./docs/images/dashboard-futuristic.png) | ![The same theme in dark mode, with near-black blocks and a blue CO₂ block](./docs/images/dashboard-futuristic-dark.png) |
 
 ### On a phone
 
@@ -32,7 +40,7 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 - **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
 - **Units:** switch between °F and °C. The browser remembers your choice.
 - **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
-- **Light and dark:** follows your device's setting.
+- **Themes:** Color blocks or Futuristic, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works
@@ -64,6 +72,7 @@ The weather and outdoor air quality come from [Open-Meteo](https://open-meteo.co
 
 ## Project structure
 
+- [demo/](demo): the public demo, a Cloudflare Worker with sample data
 - [backend/](backend): the Go server, with the API and the built frontend embedded
 - [frontend/](frontend): the Vue app
 - [modules/](modules): the sensor modules and their shared format
@@ -308,6 +317,27 @@ cd modules/qingping && go test ./...
 ```sh
 cd modules/lennox && python -m unittest
 ```
+
+## Demo
+
+The [demo](https://iot-dashboard-demo.rayluna.workers.dev/) is the same page on a Cloudflare Worker. The Worker in [demo/](demo) answers the page like the Go server does, but calculates its readings from the time. The last 30 days are always full, and nothing is stored. The indoor readings are made up. The weather is real, and starts with New York.
+
+To run it, you need Node.js 26 and pnpm:
+
+```sh
+cd frontend && pnpm install
+cd ../demo && pnpm install
+pnpm run dev
+```
+
+`pnpm test` runs its tests. **If you change the API of the Go server, change [demo/src/](demo/src) too.**
+
+GitHub Actions run the tests and builds on every push to `dev` and on pull requests. A push to `main` deploys the demo. This needs a `production` environment in the repository's settings with:
+
+| Name | Kind | Value |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | A token that can edit Workers |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | Your Cloudflare account ID |
 
 ## Run without Docker
 

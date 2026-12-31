@@ -1,5 +1,5 @@
 @theme inline {
-    --font-sans: 'Outfit Variable', system-ui, sans-serif;
+    --font-sans: var(--font);
     --color-page: var(--page);
     --color-ink: var(--ink);
     --color-muted: var(--muted);
@@ -7,45 +7,110 @@
     --color-on-lead: #fff;
     --color-steel: var(--steel);
     --color-on-steel: var(--on-steel);
-    --color-flame: #ff6a2b;
-    --color-on-flame: #200c02;
+    --color-flame: var(--flame);
+    --color-on-flame: var(--on-flame);
     --color-peach: var(--peach);
     --color-on-peach: var(--on-peach);
     --color-fog: var(--fog);
-    --color-accent: #c43d00;
+    --color-accent: var(--accent);
+    --color-on-accent: var(--on-accent);
+    --color-heating: var(--heating);
+    --color-on-heating: var(--on-heating);
     --color-line: var(--line);
-    --color-chart: var(--peach);
-    --color-heat-1: #ff9468;
-    --color-heat-2: #c94a12;
-    --color-heat-3: #7a2a06;
-    --color-heat-4: #200c02;
+    --color-chart: var(--chart);
+
+    /* Month grid: heat-4 is the highest and always the darkest */
+    --color-month: var(--month);
+    --color-on-month: var(--on-month);
+    --color-heat-1: var(--heat-1);
+    --color-heat-2: var(--heat-2);
+    --color-heat-3: var(--heat-3);
+    --color-heat-4: var(--heat-4);
+
+    /* Shape of the blocks: corners, the gap between them and their outline */
+    --radius-plate: var(--plate);
+    --radius-control: var(--control);
+    --radius-cell: var(--cell);
+    --spacing-seam: var(--seam-width);
+    --color-seam: var(--seam);
+    --color-edge: var(--edge);
 }
 
+/* Follows the device until someone picks light or dark on the page */
 :root {
     color-scheme: light dark;
-    --page: #fff;
-    --ink: #1f2022;
-    --muted: #55575b;
-    --lead: #1f2022;
-    --steel: #d9dadc;
-    --on-steel: #1f2022;
-    --peach: #ffd3bd;
-    --on-peach: #3b1505;
-    --fog: #efeff0;
-    --line: #c43d00;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --page: #101112;
-        --ink: #f2f2f3;
-        --muted: #b5b7bb;
-        --lead: #2a2b2e;
-        --steel: #44464b;
-        --on-steel: #fff;
-        --peach: #5a2a14;
-        --on-peach: #ffe2d3;
-        --fog: #1d1e20;
-        --line: #ff8a55;
-    }
+:root[data-mode='light'] {
+    color-scheme: light;
+}
+
+:root[data-mode='dark'] {
+    color-scheme: dark;
+}
+
+/* Color blocks, the default. Add a theme with a block like the ones below and
+   a name in src/stores/theme.js. */
+:root {
+    --font: 'Outfit Variable', system-ui, sans-serif;
+    --page: light-dark(#fff, #101112);
+    --ink: light-dark(#1f2022, #f2f2f3);
+    --muted: light-dark(#55575b, #b5b7bb);
+    --lead: light-dark(#1f2022, #2a2b2e);
+    --steel: light-dark(#d9dadc, #44464b);
+    --on-steel: light-dark(#1f2022, #fff);
+    --flame: #ff6a2b;
+    --on-flame: #200c02;
+    --peach: light-dark(#ffd3bd, #5a2a14);
+    --on-peach: light-dark(#3b1505, #ffe2d3);
+    --fog: light-dark(#efeff0, #1d1e20);
+    --accent: #c43d00;
+    --on-accent: #fff;
+    --heating: #ff6a2b;
+    --on-heating: #200c02;
+    --line: light-dark(#c43d00, #ff8a55);
+    --chart: light-dark(#ffd3bd, #5a2a14);
+    --month: #ff6a2b;
+    --on-month: #200c02;
+    --heat-1: #ff9468;
+    --heat-2: #c94a12;
+    --heat-3: #7a2a06;
+    --heat-4: #200c02;
+    --plate: 0;
+    --control: 0;
+    --cell: 0;
+    --seam-width: 0rem;
+    --seam: transparent;
+    --edge: transparent;
+}
+
+:root[data-theme='futuristic'] {
+    --font: 'Oxanium Variable', system-ui, sans-serif;
+    --page: light-dark(#fff, #07090c);
+    --ink: light-dark(#0b0c0e, #f3f6f9);
+    --muted: light-dark(#50565d, #a9b4c0);
+    --lead: light-dark(#0b0c0e, #11151a);
+    --steel: light-dark(#d3d7db, #1f2730);
+    --on-steel: light-dark(#0b0c0e, #f3f6f9);
+    --flame: light-dark(#0b0c0e, #4da3ff);
+    --on-flame: light-dark(#fff, #03101f);
+    --peach: light-dark(#fff, #11151a);
+    --on-peach: light-dark(#0b0c0e, #f3f6f9);
+    --fog: light-dark(#e9ecee, #181d23);
+    --accent: light-dark(#0b0c0e, #4da3ff);
+    --on-accent: light-dark(#fff, #03101f);
+    --line: light-dark(#0b0c0e, #4da3ff);
+    --chart: light-dark(#d3d7db, #12304f);
+    --month: light-dark(#d3d7db, #4da3ff);
+    --on-month: light-dark(#0b0c0e, #03101f);
+    --heat-1: light-dark(#fff, #8cc4ff);
+    --heat-2: light-dark(#949ba3, #1f6fc4);
+    --heat-3: light-dark(#4b5158, #0e3c70);
+    --heat-4: light-dark(#0b0c0e, #03101f);
+    --plate: 1.5rem;
+    --control: 0.625rem;
+    --cell: 0.375rem;
+    --seam-width: 0.375rem;
+    --seam: light-dark(#0b0c0e, #07090c);
+    --edge: light-dark(transparent, #323d49);
 }

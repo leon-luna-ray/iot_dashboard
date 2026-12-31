@@ -3,7 +3,7 @@
         <p v-if="advice" class="body-text-1 font-semibold">{{ advice }}</p>
         <div class="flex flex-wrap items-center justify-between gap-[1rem]">
             <h2 class="h3">{{ info.label }}, last {{ rangeLabel }}</h2>
-            <div class="flex" role="group" aria-label="Time range">
+            <div class="flex gap-x-seam" role="group" aria-label="Time range">
                 <button v-for="item in RANGES" :key="item.key" class="tab" :aria-pressed="sensors.range === item.key" @click="sensors.range = item.key">{{ item.label }}</button>
             </div>
         </div>
@@ -28,7 +28,7 @@
                 <span v-for="(tick, i) in ticks" :key="tick.x" class="absolute whitespace-nowrap -translate-x-1/2" :class="{ 'max-sm:hidden': i % 2 }" :style="{ left: `${tick.x}%` }">{{ tick.label }}</span>
             </div>
         </div>
-        <p v-else class="grid place-items-center h-[12.5rem] bg-fog body-text-1">No readings for this time yet</p>
+        <p v-else class="grid place-items-center h-[12.5rem] bg-fog rounded-plate body-text-1">No readings for this time yet</p>
 
         <div class="flex flex-wrap gap-x-[2.5rem] gap-y-[0.75rem] body-text-1">
             <template v-if="stat">
