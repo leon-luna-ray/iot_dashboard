@@ -7,6 +7,11 @@
         @apply text-[5.25rem] leading-none font-extrabold tracking-tight;
     }
 
+    /* The time and outside temperature in the header */
+    .figure {
+        @apply flex-none text-[1.5rem] lg:text-[2rem] leading-none font-bold tracking-tight whitespace-nowrap;
+    }
+
     .tab {
         @apply min-h-[2.75rem] px-[1rem] bg-fog font-semibold rounded-control cursor-pointer aria-pressed:bg-accent aria-pressed:text-on-accent;
     }

@@ -12,11 +12,11 @@
                     <p>{{ details }}</p>
                 </div>
             </template>
-            <p v-else class="h4">{{ device.name }} offline</p>
+            <p v-else class="h4">{{ t.climate.offline(device.name) }}</p>
         </div>
 
         <div class="flex flex-col gap-y-[1rem] min-w-0 p-[1rem] sm:p-[1.5rem] lg:p-[2rem] bg-page rounded-plate inset-ring inset-ring-edge">
-            <h3 class="label">Temperature and target, last {{ rangeLabel }}</h3>
+            <h3 class="label">{{ t.climate.title(t.ranges[sensors.range].last) }}</h3>
             <template v-if="extent.length">
                 <div class="flex gap-x-[0.75rem]">
                     <div class="flex flex-col justify-between text-[0.875rem] text-muted tabular-nums" aria-hidden="true">
@@ -30,10 +30,10 @@
                 </div>
                 <div class="flex flex-wrap gap-x-[2.5rem] gap-y-[0.5rem] body-text-1">
                     <p><strong>{{ ran }}</strong></p>
-                    <p v-if="lines.target.length">Dashed line: target</p>
+                    <p v-if="lines.target.length">{{ t.climate.dashed }}</p>
                 </div>
             </template>
-            <p v-else class="grid place-items-center h-[8rem] bg-fog rounded-plate body-text-1">No readings for this time yet</p>
+            <p v-else class="grid place-items-center h-[8rem] bg-fog rounded-plate body-text-1">{{ t.noReadings }}</p>
         </div>
     </section>
 </template>
@@ -41,10 +41,10 @@
 <script setup>
 import { computed } from 'vue';
 import { useSensorStore } from '@/stores/sensors';
-import { RANGES, formatDuration } from '@/utils/readings.js';
+import { formatDuration } from '@/utils/readings.js';
+import { t } from '@/utils/language.js';
 import { plot } from '@/utils/plot.js';
 
-const MODES = { heat: 'Heat', cool: 'Cool', 'heat and cool': 'Heat and cool', 'emergency heat': 'Emergency heat', off: 'Off' };
 const LINES = ['temperature', 'heat_to', 'cool_to'];
 
 const props = defineProps({ device: { type: Object, required: true } });
@@ -52,12 +52,11 @@ const props = defineProps({ device: { type: Object, required: true } });
 const sensors = useSensorStore();
 const now = computed(() => sensors.isLive(props.device) ? props.device.values : null);
 const history = computed(() => sensors.histories[props.device.id]);
-const rangeLabel = computed(() => RANGES.find(({ key }) => key === sensors.range).label);
 
 const convert = (value) => sensors.convert('temperature', value);
-const degrees = (value) => value == null ? 'No reading' : `${Math.round(convert(value))}°`;
+const degrees = (value) => value == null ? t.value.climate.noReading : `${Math.round(convert(value))}°`;
 
-const activity = computed(() => now.value.heating ? 'Heating' : now.value.cooling ? 'Cooling' : 'Idle');
+const activity = computed(() => now.value.heating ? t.value.climate.heating : now.value.cooling ? t.value.climate.cooling : t.value.climate.idle);
 const look = computed(() => {
     if (now.value?.heating) return 'bg-heating text-on-heating';
     return now.value?.cooling ? 'bg-steel text-on-steel' : 'bg-fog text-ink';
@@ -65,14 +64,14 @@ const look = computed(() => {
 
 const target = computed(() => {
     const { heat_to: heatTo, cool_to: coolTo } = now.value;
-    if (heatTo != null && coolTo != null && heatTo !== coolTo) return `Heat to ${degrees(heatTo)}, cool to ${degrees(coolTo)}`;
+    if (heatTo != null && coolTo != null && heatTo !== coolTo) return t.value.climate.both(degrees(heatTo), degrees(coolTo));
     const only = heatTo ?? coolTo;
-    return only == null ? 'No target' : `Set to ${degrees(only)}`;
+    return only == null ? t.value.climate.noTarget : t.value.climate.set(degrees(only));
 });
 const details = computed(() => {
     const { mode } = props.device.text ?? {};
     const { humidity } = now.value;
-    return [mode && `Mode: ${MODES[mode] ?? mode}`, humidity != null && `Humidity ${Math.round(humidity)}%`].filter(Boolean).join('. ');
+    return [mode && t.value.climate.mode(t.value.climate.modes[mode] ?? mode), humidity != null && t.value.climate.humidity(Math.round(humidity))].filter(Boolean).join('. ');
 });
 
 const extent = computed(() => (history.value?.points ?? [])
@@ -88,14 +87,14 @@ const lines = computed(() => {
 
 const ran = computed(() => {
     const { heating, cooling } = history.value.runTime;
-    const parts = [];
-    if (heating) parts.push(`Heated for ${formatDuration(heating)}`);
-    if (cooling) parts.push(`${parts.length ? 'cooled' : 'Cooled'} for ${formatDuration(cooling)}`);
-    return parts.join(', ') || 'No heating or cooling';
+    const { climate } = t.value;
+    if (heating && cooling) return climate.heatedAndCooled(formatDuration(heating), formatDuration(cooling));
+    if (heating) return climate.heated(formatDuration(heating));
+    return cooling ? climate.cooled(formatDuration(cooling)) : climate.noRun;
 });
 const summary = computed(() => {
     const temperatures = history.value.points.filter((p) => p.temperature != null).map((p) => convert(p.temperature));
-    if (!temperatures.length) return 'Target temperature';
-    return `Temperature between ${Math.round(Math.min(...temperatures))}° and ${Math.round(Math.max(...temperatures))}° over the last ${rangeLabel.value}`;
+    if (!temperatures.length) return t.value.climate.targetOnly;
+    return t.value.climate.summary(Math.round(Math.min(...temperatures)), Math.round(Math.max(...temperatures)), t.value.ranges[sensors.range].during);
 });
 </script>

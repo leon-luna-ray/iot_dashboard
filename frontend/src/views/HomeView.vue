@@ -8,13 +8,14 @@
         <MonthGrid />
     </template>
     <section v-if="sensors.loaded && !sensors.failed && !sensors.devices.length" class="container py-[2rem]">
-        <h2 class="h3">No sensors yet</h2>
-        <p class="body-text-1">Turn on a module in the server's settings. The README explains how.</p>
+        <h2 class="h3">{{ t.page.noSensors }}</h2>
+        <p class="body-text-1">{{ t.page.noSensorsHelp }}</p>
     </section>
 </template>
 
 <script setup>
 import { useSensorStore } from '@/stores/sensors';
+import { t } from '@/utils/language.js';
 import SensorPanel from '@/components/SensorPanel.vue';
 import ClimatePanel from '@/components/ClimatePanel.vue';
 import ExtraPanel from '@/components/ExtraPanel.vue';
