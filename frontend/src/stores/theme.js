@@ -3,24 +3,16 @@ import { defineStore } from 'pinia';
 import { readLocalStorage, setLocalStorage } from '@/utils/localStorage.js';
 
 // The first one is the default, and index.html names it too. The colors are in
-// assets/css/theme.css.
-export const THEMES = [
-    { key: 'gentle', label: 'Gentle' },
-    { key: 'blocks', label: 'Color blocks' },
-    { key: 'futuristic', label: 'Futuristic' },
-];
+// assets/css/theme.css, and the names in utils/texts.js.
+export const THEMES = ['gentle', 'blocks', 'futuristic'];
 
-export const MODES = [
-    { key: 'auto', label: 'Same as device' },
-    { key: 'light', label: 'Light' },
-    { key: 'dark', label: 'Dark' },
-];
+export const MODES = ['auto', 'light', 'dark'];
 
 // index.html applies the saved choice before the page draws. This keeps it in step after that.
 export const useThemeStore = defineStore('theme', () => {
     const saved = (key, list) => {
         const value = readLocalStorage(key);
-        return (list.find((item) => item.key === value) ?? list[0]).key;
+        return list.includes(value) ? value : list[0];
     };
     const theme = ref(saved('theme', THEMES));
     const mode = ref(saved('mode', MODES));

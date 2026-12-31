@@ -1,3 +1,5 @@
+import { language } from '@/utils/language.js';
+
 // Outside weather from Open-Meteo, which needs no key. The browser asks it
 // directly, so the location never reaches the server.
 const get = async (url, params) => {
@@ -7,7 +9,7 @@ const get = async (url, params) => {
 };
 
 export const searchPlaces = async (name) => {
-    const { results = [] } = await get('https://geocoding-api.open-meteo.com/v1/search', { name, count: 6 });
+    const { results = [] } = await get('https://geocoding-api.open-meteo.com/v1/search', { name, count: 6, language: language.value });
     return results.map((r) => ({
         id: r.id,
         name: r.name,

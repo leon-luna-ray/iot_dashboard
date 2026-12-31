@@ -1,29 +1,29 @@
+import { locale, t } from '@/utils/language.js';
+
+// The names are in texts.js
 export const METRICS = {
-    temperature: { label: 'Temperature' },
-    humidity: { label: 'Humidity', unit: '%' },
-    co2: { label: 'CO₂', unit: 'ppm', limit: 1000, cuts: [800, 1000, 1400] },
-    pm25: { label: 'PM2.5', unit: 'µg/m³', limit: 35, cuts: [9, 35, 55] },
-    pm10: { label: 'PM10', unit: 'µg/m³', cuts: [15, 54, 154] },
+    temperature: {},
+    humidity: { unit: '%' },
+    co2: { unit: 'ppm', limit: 1000, cuts: [800, 1000, 1400] },
+    pm25: { unit: 'µg/m³', limit: 35, cuts: [9, 35, 55] },
+    pm10: { unit: 'µg/m³', cuts: [15, 54, 154] },
 };
 
 export const AIR = Object.keys(METRICS);
 export const CLIMATE = ['heat_to', 'cool_to', 'heating', 'cooling'];
 
-export const RANGES = [
-    { key: '24h', label: '24 hours' },
-    { key: '7d', label: '7 days' },
-    { key: '30d', label: '30 days' },
-];
+export const RANGES = ['24h', '7d', '30d'];
 
 export const toFahrenheit = (celsius) => celsius * 9 / 5 + 32;
 
 export const describe = (metric, value) => {
     if (value == null) return '';
+    const { ratings } = t.value;
     switch (metric) {
-        case 'humidity': return value < 30 ? 'Dry' : value <= 60 ? 'Comfortable' : 'Humid';
-        case 'co2': return value < 800 ? 'Fresh' : value < 1000 ? 'OK' : value < 1400 ? 'Stuffy' : 'Very stuffy';
-        case 'pm25': return value <= 9 ? 'Good' : value <= 35 ? 'Moderate' : value <= 55 ? 'High' : 'Very high';
-        case 'pm10': return value <= 54 ? 'Good' : value <= 154 ? 'Moderate' : 'High';
+        case 'humidity': return value < 30 ? ratings.dry : value <= 60 ? ratings.comfortable : ratings.humid;
+        case 'co2': return value < 800 ? ratings.fresh : value < 1000 ? ratings.ok : value < 1400 ? ratings.stuffy : ratings.veryStuffy;
+        case 'pm25': return value <= 9 ? ratings.good : value <= 35 ? ratings.moderate : value <= 55 ? ratings.high : ratings.veryHigh;
+        case 'pm10': return value <= 54 ? ratings.good : value <= 154 ? ratings.moderate : ratings.high;
         default: return '';
     }
 };
@@ -35,36 +35,39 @@ export const dewPoint = (celsius, humidity) => {
 };
 
 const WEATHER = [
-    [[0], 'Clear', 'sun'],
-    [[1], 'Mostly clear', 'sun'],
-    [[2], 'Partly cloudy', 'cloud'],
-    [[3], 'Cloudy', 'cloud'],
-    [[45, 48], 'Fog', 'fog'],
-    [[51, 53, 55], 'Drizzle', 'rain'],
-    [[56, 57, 66, 67], 'Freezing rain', 'rain'],
-    [[61, 80], 'Light rain', 'rain'],
-    [[63, 81], 'Rain', 'rain'],
-    [[65, 82], 'Heavy rain', 'rain'],
-    [[71, 73, 75, 77, 85, 86], 'Snow', 'snow'],
-    [[95, 96, 99], 'Thunderstorm', 'storm'],
+    [[0], 'clear', 'sun'],
+    [[1], 'mostlyClear', 'sun'],
+    [[2], 'partlyCloudy', 'cloud'],
+    [[3], 'cloudy', 'cloud'],
+    [[45, 48], 'fog', 'fog'],
+    [[51, 53, 55], 'drizzle', 'rain'],
+    [[56, 57, 66, 67], 'freezingRain', 'rain'],
+    [[61, 80], 'lightRain', 'rain'],
+    [[63, 81], 'rain', 'rain'],
+    [[65, 82], 'heavyRain', 'rain'],
+    [[71, 73, 75, 77, 85, 86], 'snow', 'snow'],
+    [[95, 96, 99], 'storm', 'storm'],
 ];
 
 export const describeWeather = (code, isDay) => {
-    const [, label, icon] = WEATHER.find(([codes]) => codes.includes(code)) ?? [[], 'Unknown', 'cloud'];
-    return { label, icon: icon === 'sun' && !isDay ? 'moon' : icon };
+    const [, sky, icon] = WEATHER.find(([codes]) => codes.includes(code)) ?? [[], 'unknown', 'cloud'];
+    return { label: t.value.weather.sky[sky], icon: icon === 'sun' && !isDay ? 'moon' : icon };
 };
 
 export const formatTime = (seconds) =>
-    new Date(seconds * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    new Date(seconds * 1000).toLocaleTimeString(locale.value, { hour: 'numeric', minute: '2-digit' });
 
-export const formatDay = (seconds, now = new Date()) => {
+const formatDay = (seconds, now = new Date()) => {
     const date = new Date(seconds * 1000);
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
-    if (date.toDateString() === now.toDateString()) return 'today';
-    if (date.toDateString() === yesterday.toDateString()) return 'yesterday';
-    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    if (date.toDateString() === now.toDateString()) return t.value.today;
+    if (date.toDateString() === yesterday.toDateString()) return t.value.yesterday;
+    return date.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' });
 };
+
+// "8:44 PM today"
+export const formatMoment = (seconds, now) => t.value.moment(formatTime(seconds), formatDay(seconds, now));
 
 export const formatDuration = (seconds) => {
     const minutes = Math.max(1, Math.round(seconds / 60));

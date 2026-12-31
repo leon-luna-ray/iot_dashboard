@@ -2,9 +2,9 @@
     <section id="history" class="container flex flex-col gap-y-[1.25rem] py-[2rem]">
         <p v-if="advice" class="body-text-1 font-semibold">{{ advice }}</p>
         <div class="flex flex-wrap items-center justify-between gap-[1rem]">
-            <h2 class="h3">{{ info.label }}, last {{ rangeLabel }}</h2>
-            <div class="flex gap-x-seam" role="group" aria-label="Time range">
-                <button v-for="item in RANGES" :key="item.key" class="tab" :aria-pressed="sensors.range === item.key" @click="sensors.range = item.key">{{ item.label }}</button>
+            <h2 class="h3">{{ t.metrics[sensors.metric] }}, {{ t.ranges[sensors.range].last }}</h2>
+            <div class="flex gap-x-seam" role="group" :aria-label="t.history.range">
+                <button v-for="item in RANGES" :key="item" class="tab" :aria-pressed="sensors.range === item" @click="sensors.range = item">{{ t.ranges[item].label }}</button>
             </div>
         </div>
 
@@ -12,7 +12,7 @@
             <p class="h-[1.75rem] body-text-1 tabular-nums">{{ readout }}</p>
             <div
                 ref="area" class="relative h-[12.5rem] touch-pan-y" tabindex="0" role="slider"
-                :aria-label="`${info.label} over the last ${rangeLabel}`" aria-valuemin="0" :aria-valuemax="chart.points.length - 1"
+                :aria-label="`${t.metrics[sensors.metric]}, ${t.ranges[sensors.range].last}`" aria-valuemin="0" :aria-valuemax="chart.points.length - 1"
                 :aria-valuenow="index" :aria-valuetext="readout"
                 @pointermove="point" @pointerdown="point" @pointerleave="picked = null"
                 @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)" @keydown.home.prevent="picked = 0" @keydown.end.prevent="picked = chart.points.length - 1"
@@ -28,17 +28,17 @@
                 <span v-for="(tick, i) in ticks" :key="tick.x" class="absolute whitespace-nowrap -translate-x-1/2" :class="{ 'max-sm:hidden': i % 2 }" :style="{ left: `${tick.x}%` }">{{ tick.label }}</span>
             </div>
         </div>
-        <p v-else class="grid place-items-center h-[12.5rem] bg-fog rounded-plate body-text-1">No readings for this time yet</p>
+        <p v-else class="grid place-items-center h-[12.5rem] bg-fog rounded-plate body-text-1">{{ t.noReadings }}</p>
 
         <div class="flex flex-wrap gap-x-[2.5rem] gap-y-[0.75rem] body-text-1">
             <template v-if="stat">
-                <p><strong>High {{ format(stat.max) }}</strong> at {{ at(stat.maxAt) }}</p>
-                <p><strong>Low {{ format(stat.min) }}</strong> at {{ at(stat.minAt) }}</p>
-                <p><strong>Average {{ format(stat.avg) }}</strong></p>
+                <p><strong>{{ t.history.high }} {{ format(stat.max) }}</strong> {{ t.history.when(at(stat.maxAt)) }}</p>
+                <p><strong>{{ t.history.low }} {{ format(stat.min) }}</strong> {{ t.history.when(at(stat.minAt)) }}</p>
+                <p><strong>{{ t.history.average }} {{ format(stat.avg) }}</strong></p>
             </template>
-            <p v-if="limitY !== null">Dashed line: {{ info.limit }} {{ info.unit }}</p>
-            <p v-if="sensors.reading?.battery != null"><strong>Battery {{ Math.round(sensors.reading.battery) }}%</strong></p>
-            <a :href="exportUrl" download class="underline sm:ml-auto">Export CSV</a>
+            <p v-if="limitY !== null">{{ t.history.dashed(`${info.limit} ${info.unit}`) }}</p>
+            <p v-if="sensors.reading?.battery != null"><strong>{{ t.history.battery }} {{ Math.round(sensors.reading.battery) }}%</strong></p>
+            <a :href="exportUrl" download class="underline sm:ml-auto">{{ t.history.export }}</a>
         </div>
     </section>
 </template>
@@ -47,7 +47,8 @@
 import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 import { useSensorStore } from '@/stores/sensors';
-import { METRICS, RANGES, formatDay, formatTime } from '@/utils/readings.js';
+import { METRICS, RANGES, formatMoment } from '@/utils/readings.js';
+import { locale, t } from '@/utils/language.js';
 import { plot } from '@/utils/plot.js';
 
 const sensors = useSensorStore();
@@ -58,11 +59,10 @@ const area = ref(null);
 const picked = ref(null);
 
 const info = computed(() => METRICS[sensors.metric]);
-const rangeLabel = computed(() => RANGES.find(({ key }) => key === sensors.range).label);
 const stat = computed(() => sensors.history?.stats[sensors.metric]);
 const unit = computed(() => sensors.metric === 'temperature' ? '°' : ` ${info.value.unit}`);
 const format = (value) => `${sensors.show(sensors.metric, value)}${unit.value}`;
-const at = (time) => `${formatTime(time)} ${formatDay(time, sensors.clock)}`;
+const at = (time) => formatMoment(time, sensors.clock);
 
 const chart = computed(() => plot({
     points: sensors.history?.points ?? [],
@@ -110,7 +110,7 @@ const ticks = computed(() => {
     while (date.getTime() / 1000 < end) {
         const x = ((date.getTime() / 1000 - start) / (end - start)) * 100;
         if (x > 3 && x < 97) {
-            list.push({ x, label: daily ? date.toLocaleDateString([], { month: 'short', day: 'numeric' }) : date.toLocaleTimeString([], { hour: 'numeric' }) });
+            list.push({ x, label: daily ? date.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' }) : date.toLocaleTimeString(locale.value, { hour: 'numeric' }) });
         }
         if (daily) date.setDate(date.getDate() + jump);
         else date.setHours(date.getHours() + jump);
@@ -125,9 +125,10 @@ const advice = computed(() => {
     const stuffy = co2 >= 1000;
     const dusty = pm25 > 35;
     if (!stuffy && !dusty) return '';
-    const problem = stuffy && dusty ? 'CO₂ and particles are high' : stuffy ? 'CO₂ is high' : 'Particles are high';
-    if (outside == null) return `${problem}. Fresh air may help.`;
-    if (outside > 35) return `${problem}, but the air outside is poor too. Keep the windows closed.`;
-    return `${problem}, and the air outside is cleaner. Open a window.`;
+    const { history } = t.value;
+    const problem = stuffy && dusty ? history.bothHigh : stuffy ? history.co2High : history.particlesHigh;
+    if (outside == null) return history.maybe(problem);
+    if (outside > 35) return history.keepClosed(problem);
+    return history.open(problem);
 });
 </script>

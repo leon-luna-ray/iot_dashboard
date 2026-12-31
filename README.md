@@ -9,7 +9,7 @@ A home dashboard for air sensors and thermostats. It works with Qingping and Len
 
 This is a personal project. I use it locally at home, where it runs in Docker on my own Debian server.
 
-![Dashboard with the time and outside weather above soft rounded blocks in sand, green, blush and yellow, with serif text on cream](./docs/images/dashboard.png)
+![Dashboard with a small row for the time and outside weather above soft rounded blocks in moss green, rain blue, salmon and lichen yellow, with serif text](./docs/images/dashboard.png)
 
 ## Quick start
 
@@ -70,18 +70,23 @@ Your history and `.env` settings stay. Reload the page afterwards to see the new
 |---|---|
 | ![Dashboard on a phone with the time, the outside weather and the temperature](./docs/images/phone.png) | ![Dashboard on a phone with the time when the sensor went offline](./docs/images/phone-offline.png) |
 
+| Settings menu | In Spanish |
+|---|---|
+| ![Open menu with language, temperature unit, sensor, weather location, theme and light or dark](./docs/images/phone-menu.png) | ![The same page in Spanish](./docs/images/phone-spanish.png) |
+
 ## Features
 
 - **Live readings:** temperature, humidity, CO₂, PM2.5, PM10 and battery. The page updates by itself when a new reading arrives, about once a minute.
-- **Time and outside weather:** a clock, the conditions outside, and the outdoor air quality. Enter a city or ZIP code on the page to set the location.
+- **Time and outside weather:** a clock, the conditions outside, and the outdoor air quality. Enter a city or ZIP code in the menu to set the location.
 - **History:** tap a reading to chart it over 24 hours, 7 days or 30 days.
 - **Spike log:** when PM2.5 went above 35 µg/m³ or CO₂ above 1000 ppm, for how long, and the peak.
 - **Month by time of day:** a grid that shows which parts of the day run highest.
 - **Export:** download every saved reading as a CSV file.
 - **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
-- **Units:** switch between °F and °C. The browser remembers your choice.
-- **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
-- **Themes:** Gentle, Color blocks or Futuristic, each in light and dark. Gentle is the default. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
+- **Units:** switch between °F and °C in the menu. The browser remembers your choice.
+- **English or Spanish:** the page starts in your device's language. Choose another one in the menu, and the browser remembers it. Names that come from the sensors stay as they are.
+- **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show in the menu.
+- **Themes:** Gentle, Color blocks or Futuristic, each in light and dark. Gentle, in the greens and greys of a Pacific Northwest forest, is the default. The page follows your device's light or dark setting until you choose one, and the browser remembers your choice.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works

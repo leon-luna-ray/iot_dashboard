@@ -1,8 +1,8 @@
 <template>
-    <section class="plates grid" :class="{ 'lg:grid-cols-[4fr_5fr]': hasTemperature && tiles.length }" aria-label="Current readings">
+    <section class="plates grid" :class="{ 'lg:grid-cols-[4fr_5fr]': hasTemperature && tiles.length }" :aria-label="t.readings.name">
         <section v-if="hasTemperature" class="block-tile bg-lead text-on-lead lg:p-[2rem]">
             <div class="flex flex-wrap justify-between gap-x-[1rem] gap-y-[0.25rem]">
-                <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === 'temperature'" @click="select('temperature')">Temperature</button></h2>
+                <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === 'temperature'" @click="select('temperature')">{{ t.metrics.temperature }}</button></h2>
                 <p v-if="change" class="label">{{ change }}</p>
             </div>
             <p class="text-[clamp(8.5rem,17vw,13.5rem)] leading-[0.8] font-extrabold tracking-[-0.01em]">
@@ -15,7 +15,7 @@
         <div v-if="tiles.length" class="grid grid-cols-2 gap-seam">
             <section v-for="(tile, i) in tiles" :key="tile.key" class="block-tile" :class="[tile.class, { 'col-span-2': tiles.length % 2 && i === tiles.length - 1 }]">
                 <div class="flex flex-wrap justify-between gap-x-[1rem]">
-                    <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === tile.key" @click="select(tile.key)">{{ METRICS[tile.key].label }}</button></h2>
+                    <h2 class="label"><button class="tile-button" :aria-pressed="sensors.metric === tile.key" @click="select(tile.key)">{{ t.metrics[tile.key] }}</button></h2>
                     <p v-if="sensors.isOnline" class="label">{{ describe(tile.key, sensors.reading[tile.key]) }}</p>
                 </div>
                 <p class="text-[3rem] sm:text-[4rem] leading-[0.9] font-extrabold tracking-tight">
@@ -31,7 +31,8 @@
 <script setup>
 import { computed, shallowRef, watch } from 'vue';
 import { useSensorStore } from '@/stores/sensors';
-import { METRICS, describe, dewPoint, formatDay, formatTime } from '@/utils/readings.js';
+import { describe, dewPoint, formatMoment } from '@/utils/readings.js';
+import { t } from '@/utils/language.js';
 import Sparkline from '@/components/Sparkline.vue';
 
 const sensors = useSensorStore();
@@ -59,23 +60,24 @@ const select = (key) => {
     document.getElementById('history')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 };
 const value = (key) => sensors.show(key, sensors.reading?.[key]);
-const at = (time) => `${formatTime(time)} ${formatDay(time, sensors.clock)}`;
+const at = (time) => formatMoment(time, sensors.clock);
 
 const spread = (key) => {
     const stat = sensors.stats[key];
-    return stat ? `24 hours: ${sensors.show(key, stat.min)} to ${sensors.show(key, stat.max)}` : 'No data yet';
+    return stat ? t.value.readings.spread(t.value.ranges['24h'].label, sensors.show(key, stat.min), sensors.show(key, stat.max)) : t.value.noData;
 };
 const change = computed(() => {
     const before = sensors.yesterday?.temperature;
     if (!sensors.isOnline || before == null || sensors.reading.temperature == null) return '';
     const gap = value('temperature') - sensors.show('temperature', before);
-    return gap === 0 ? 'Same as this time yesterday' : `${gap < 0 ? 'Down' : 'Up'} ${Math.abs(gap)}° since this time yesterday`;
+    if (gap === 0) return t.value.readings.sameAsYesterday;
+    return gap < 0 ? t.value.readings.down(-gap) : t.value.readings.up(gap);
 });
 const summary = computed(() => {
     const stat = sensors.stats.temperature;
-    if (!stat) return 'No data yet';
-    const range = `Low ${sensors.show('temperature', stat.min)}° at ${at(stat.minAt)}, high ${sensors.show('temperature', stat.max)}° at ${at(stat.maxAt)}.`;
+    if (!stat) return t.value.noData;
+    const range = t.value.readings.lowHigh(sensors.show('temperature', stat.min), at(stat.minAt), sensors.show('temperature', stat.max), at(stat.maxAt));
     const dew = dewPoint(sensors.reading?.temperature, sensors.reading?.humidity);
-    return sensors.isOnline && dew != null ? `${range} Dew point ${sensors.show('temperature', dew)}°.` : range;
+    return sensors.isOnline && dew != null ? `${range} ${t.value.readings.dewPoint(sensors.show('temperature', dew))}` : range;
 });
 </script>
