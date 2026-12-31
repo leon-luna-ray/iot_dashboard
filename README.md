@@ -47,6 +47,12 @@ The dashboard has no login, so keep it on the home network. To keep it running a
 |---|---|
 | ![Dashboard in the Futuristic theme, with white and grey rounded blocks on black](./docs/images/dashboard-futuristic.png) | ![The same theme in dark mode, with near-black blocks and a blue CO₂ block](./docs/images/dashboard-futuristic-dark.png) |
 
+### Gentle theme
+
+| Light | Dark |
+|---|---|
+| ![Dashboard in the Gentle theme, with a serif font and soft rounded blocks on cream](./docs/images/dashboard-gentle.png) | ![The same theme in dark mode, with warm brown, green and clay blocks](./docs/images/dashboard-gentle-dark.png) |
+
 ### On a phone
 
 | Live | Sensor offline |
@@ -64,7 +70,7 @@ The dashboard has no login, so keep it on the home network. To keep it running a
 - **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
 - **Units:** switch between °F and °C. The browser remembers your choice.
 - **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
-- **Themes:** Color blocks or Futuristic, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
+- **Themes:** Color blocks, Futuristic or Gentle, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works

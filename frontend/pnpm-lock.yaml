@@ -14,6 +14,9 @@ importers:
       '@fontsource-variable/oxanium':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource-variable/source-serif-4':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.0.0(vite@6.0.11(jiti@2.4.2)(lightningcss@1.29.1))
@@ -340,6 +343,9 @@ packages:
 
   '@fontsource-variable/oxanium@6.0.0':
     resolution: {integrity: sha512-OoRDn1DBycGV7Ys9vG7Y3qmYi/M14sUnfHJr1XSnPi8PyFNu5BBTF9xlirFro3ZeQ7JPuGvLaohdtrc0GQ/7ig==}
+
+  '@fontsource-variable/source-serif-4@6.0.2':
+    resolution: {integrity: sha512-5sg7AUyv+h+nOM1vFmr1v/lq0Ud/8oAImPRlL1qVR3TclKjmrzzVEszwJE5h8dxaBdupsZ21+2ZoQLvtdOvbnA==}
 
   '@jridgewell/gen-mapping@0.3.8':
     resolution: {integrity: sha512-imAbBGkb+ebQyxKgzv5Hu2nmROxoDOXHh80evxdoXNOrvAnVx7zimzc1Oo5h9RlfV4vPXaE2iM5pOFbvOCClWA==}
@@ -1431,6 +1437,8 @@ snapshots:
   '@fontsource-variable/outfit@6.0.0': {}
 
   '@fontsource-variable/oxanium@6.0.0': {}
+
+  '@fontsource-variable/source-serif-4@6.0.2': {}
 
   '@jridgewell/gen-mapping@0.3.8':
     dependencies:

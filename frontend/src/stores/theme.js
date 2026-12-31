@@ -6,6 +6,7 @@ import { readLocalStorage, setLocalStorage } from '@/utils/localStorage.js';
 export const THEMES = [
     { key: 'blocks', label: 'Color blocks' },
     { key: 'futuristic', label: 'Futuristic' },
+    { key: 'gentle', label: 'Gentle' },
 ];
 
 export const MODES = [

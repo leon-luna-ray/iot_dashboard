@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",
     "@fontsource-variable/oxanium": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.2",
     "@tailwindcss/vite": "^4.0.0",
     "axios": "^1.7.9",
     "pinia": "^2.3.1",
