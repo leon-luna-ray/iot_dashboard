@@ -9,7 +9,7 @@ A home dashboard for air sensors and thermostats. It works with Qingping and Len
 
 This is a personal project. I use it locally at home, where it runs in Docker on my own Debian server.
 
-![Dashboard with the time and outside weather above a large graphite temperature block, smaller blocks in grey, orange and peach for the other readings, and a chart](./docs/images/dashboard.png)
+![Dashboard with the time and outside weather above soft rounded blocks in sand, green, blush and yellow, with serif text on cream](./docs/images/dashboard.png)
 
 ## Quick start
 
@@ -47,17 +47,17 @@ The dashboard has no login, so keep it on the home network. To keep it running a
 |---|---|
 | ![Dashboard in the Futuristic theme, with white and grey rounded blocks on black](./docs/images/dashboard-futuristic.png) | ![The same theme in dark mode, with near-black blocks and a blue CO₂ block](./docs/images/dashboard-futuristic-dark.png) |
 
-### Gentle theme
+### Color blocks theme
 
 | Light | Dark |
 |---|---|
-| ![Dashboard in the Gentle theme, with a serif font and soft rounded blocks on cream](./docs/images/dashboard-gentle.png) | ![The same theme in dark mode, with warm brown, green and clay blocks](./docs/images/dashboard-gentle-dark.png) |
+| ![Dashboard in the Color blocks theme, with a graphite temperature block and square blocks in grey, orange and peach](./docs/images/dashboard-blocks.png) | ![The same theme in dark mode](./docs/images/dashboard-blocks-dark.png) |
 
 ### On a phone
 
 | Live | Sensor offline |
 |---|---|
-| ![Dashboard on a phone with the time, the outside weather and the temperature](./docs/images/phone.png) | ![Dashboard on a phone with every reading at 0](./docs/images/phone-offline.png) |
+| ![Dashboard on a phone with the time, the outside weather and the temperature](./docs/images/phone.png) | ![Dashboard on a phone with the time when the sensor went offline](./docs/images/phone-offline.png) |
 
 ## Features
 
@@ -70,7 +70,7 @@ The dashboard has no login, so keep it on the home network. To keep it running a
 - **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
 - **Units:** switch between °F and °C. The browser remembers your choice.
 - **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
-- **Themes:** Color blocks, Futuristic or Gentle, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
+- **Themes:** Gentle, Color blocks or Futuristic, each in light and dark. Gentle is the default. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works

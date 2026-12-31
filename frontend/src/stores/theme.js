@@ -2,11 +2,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { readLocalStorage, setLocalStorage } from '@/utils/localStorage.js';
 
-// The first one is the default. The colors are in assets/css/theme.css.
+// The first one is the default, and index.html names it too. The colors are in
+// assets/css/theme.css.
 export const THEMES = [
+    { key: 'gentle', label: 'Gentle' },
     { key: 'blocks', label: 'Color blocks' },
     { key: 'futuristic', label: 'Futuristic' },
-    { key: 'gentle', label: 'Gentle' },
 ];
 
 export const MODES = [
