@@ -28,12 +28,23 @@ The first build takes a few minutes. Then open:
 
 The page says "No sensors yet" until you add your sensors in a `.env` file, as described in [Choose the modules](#4-choose-the-modules). Then run `docker compose up -d --build` again.
 
-| Task | Command |
-| --- | --- |
-| Update | `git pull`, then `docker compose up -d --build` |
-| Stop, and keep the history | `docker compose down` |
+To stop it and keep the history, run `docker compose down`.
 
 The dashboard has no login, so keep it on the home network. To keep it running all the time, use the [server guide](#run-on-a-debian-home-server-with-docker).
+
+### Already have it? Update it
+
+Go to the folder you cloned, get the latest code and rebuild:
+
+```sh
+cd ~/apps/iot_dashboard
+git pull
+docker compose up -d --build
+```
+
+On the server, connect first with `ssh user@server`. If the code is somewhere else, change the path in the first line.
+
+Your history and `.env` settings stay. Reload the page afterwards to see the new version. If something looks wrong, check `docker compose ps` and `docker compose logs`.
 
 ## Screenshots
 
