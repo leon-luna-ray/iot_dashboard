@@ -332,7 +332,7 @@ pnpm run dev
 
 `pnpm test` runs its tests. **If you change the API of the Go server, change [demo/src/](demo/src) too.**
 
-GitHub Actions run the tests and builds on every push to `dev` and on pull requests. A push to `main` deploys the demo. This needs a `production` environment in the repository's settings with:
+A push to `main` starts GitHub Actions, which run all the tests and builds and then deploy the demo. If a check fails, nothing is deployed. This needs a `production` environment in the repository's settings with:
 
 | Name | Kind | Value |
 |---|---|---|

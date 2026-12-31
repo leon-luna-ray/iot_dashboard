@@ -13,8 +13,13 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    name: Check build
+    uses: ./.github/workflows/check.yml
+
   deploy:
     name: Deploy demo to Cloudflare Workers
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -34,8 +39,6 @@ jobs:
       - run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
         working-directory: frontend
       - run: pnpm install --frozen-lockfile
-        working-directory: demo
-      - run: pnpm test
         working-directory: demo
       - run: pnpm build
         working-directory: demo
