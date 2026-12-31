@@ -1,5 +1,5 @@
 <template>
-    <section class="grid lg:grid-cols-[4fr_5fr]" :aria-labelledby="`climate-${device.id}`">
+    <section class="plates grid lg:grid-cols-[4fr_5fr]" :aria-labelledby="`climate-${device.id}`">
         <div class="block-tile lg:p-[2rem]" :class="look">
             <div class="flex flex-wrap justify-between gap-x-[1rem]">
                 <h2 :id="`climate-${device.id}`" class="label">{{ device.name }}</h2>
@@ -15,7 +15,7 @@
             <p v-else class="h4">{{ device.name }} offline</p>
         </div>
 
-        <div class="flex flex-col gap-y-[1rem] min-w-0 p-[1rem] sm:p-[1.5rem] lg:p-[2rem]">
+        <div class="flex flex-col gap-y-[1rem] min-w-0 p-[1rem] sm:p-[1.5rem] lg:p-[2rem] bg-page rounded-plate inset-ring inset-ring-edge">
             <h3 class="label">Temperature and target, last {{ rangeLabel }}</h3>
             <template v-if="extent.length">
                 <div class="flex gap-x-[0.75rem]">
@@ -33,7 +33,7 @@
                     <p v-if="lines.target.length">Dashed line: target</p>
                 </div>
             </template>
-            <p v-else class="grid place-items-center h-[8rem] bg-fog body-text-1">No readings for this time yet</p>
+            <p v-else class="grid place-items-center h-[8rem] bg-fog rounded-plate body-text-1">No readings for this time yet</p>
         </div>
     </section>
 </template>
@@ -59,7 +59,7 @@ const degrees = (value) => value == null ? 'No reading' : `${Math.round(convert(
 
 const activity = computed(() => now.value.heating ? 'Heating' : now.value.cooling ? 'Cooling' : 'Idle');
 const look = computed(() => {
-    if (now.value?.heating) return 'bg-flame text-on-flame';
+    if (now.value?.heating) return 'bg-heating text-on-heating';
     return now.value?.cooling ? 'bg-steel text-on-steel' : 'bg-fog text-ink';
 });
 

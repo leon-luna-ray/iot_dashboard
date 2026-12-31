@@ -1,5 +1,5 @@
 <template>
-    <section class="bg-flame text-on-flame">
+    <section class="bg-month text-on-month">
         <div class="container flex flex-col gap-y-[1.25rem] py-[2rem]">
             <div class="flex flex-wrap items-baseline justify-between gap-x-[1rem]">
                 <h2 class="h3">{{ METRICS[sensors.metric].label }} by time of day</h2>
@@ -15,7 +15,7 @@
                     <tbody>
                         <tr v-for="(part, i) in PARTS" :key="part">
                             <th scope="row" class="text-left text-[0.875rem] font-normal">{{ part }}</th>
-                            <td v-for="day in days" :key="day.key" class="h-[1.875rem] p-0" :class="shade(cells[`${day.key}/${i}`])" :title="describeCell(day, part, cells[`${day.key}/${i}`])">
+                            <td v-for="day in days" :key="day.key" class="h-[1.875rem] p-0 rounded-cell" :class="shade(cells[`${day.key}/${i}`])" :title="describeCell(day, part, cells[`${day.key}/${i}`])">
                                 <span class="sr-only">{{ cells[`${day.key}/${i}`] == null ? 'No data' : sensors.show(sensors.metric, cells[`${day.key}/${i}`]) }}</span>
                             </td>
                         </tr>
@@ -59,7 +59,7 @@ const cuts = computed(() => {
     const high = Math.max(...values);
     return [0.25, 0.5, 0.75].map((share) => low + (high - low) * share);
 });
-const shade = (value) => value == null ? 'outline outline-1 -outline-offset-1 outline-on-flame/30' : SHADES[cuts.value.filter((cut) => value > cut).length];
+const shade = (value) => value == null ? 'outline outline-1 -outline-offset-1 outline-on-month/30' : SHADES[cuts.value.filter((cut) => value > cut).length];
 const describeCell = (day, part, value) =>
     `${day.label}, ${part.toLowerCase()}: ${value == null ? 'no data' : `${sensors.show(sensors.metric, value)} ${sensors.unitFor(sensors.metric)}`}`;
 

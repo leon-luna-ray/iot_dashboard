@@ -7,9 +7,9 @@
 
         <form v-if="editing || !sensors.place" class="flex flex-col gap-y-[0.5rem] max-w-[26rem]" @submit.prevent="search" @keydown.esc="close">
             <label for="place">City or ZIP code for the weather</label>
-            <div class="flex">
-                <input id="place" ref="input" v-model.trim="query" type="search" autocomplete="off" required minlength="2" class="flex-1 min-w-0 min-h-[2.75rem] px-[0.75rem] text-[1rem] bg-page border border-muted" />
-                <button class="tab bg-accent text-white" :disabled="searching">Search</button>
+            <div class="flex gap-x-seam">
+                <input id="place" ref="input" v-model.trim="query" type="search" autocomplete="off" required minlength="2" class="field flex-1 min-w-0" />
+                <button class="tab bg-accent text-on-accent" :disabled="searching">Search</button>
             </div>
             <p role="status" :class="{ 'sr-only': !message }">{{ message }}</p>
             <ul v-if="results.length" class="flex flex-col gap-y-[0.25rem]">

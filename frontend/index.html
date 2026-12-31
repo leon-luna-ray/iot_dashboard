@@ -13,6 +13,15 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
+    <script>
+      // Before the page draws, so the wrong theme never shows. See src/stores/theme.js.
+      try {
+        for (const key of ['theme', 'mode']) {
+          const value = JSON.parse(localStorage.getItem(key))
+          if (value) document.documentElement.dataset[key] = value
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

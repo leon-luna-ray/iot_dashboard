@@ -1,20 +1,15 @@
 import axios from 'axios';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { defineStore } from 'pinia';
-import { setLocalStorage } from '@/utils/localStorage.js';
+import { readLocalStorage, setLocalStorage } from '@/utils/localStorage.js';
 import { getWeather } from '@/utils/weather.js';
 import { AIR, CLIMATE, METRICS, toFahrenheit } from '@/utils/readings.js';
 
 // Older weather than this is hidden instead of shown as current
 const WEATHER_MAX_AGE = 2 * 60 * 60 * 1000;
 
-const readLocalStorage = (key) => {
-    try {
-        return JSON.parse(localStorage.getItem(key));
-    } catch {
-        return null;
-    }
-};
+// The public demo starts with a location, so the weather isn't empty
+const DEMO_PLACE = { name: 'New York', latitude: '40.71', longitude: '-74.01' };
 
 export const useSensorStore = defineStore('sensors', () => {
     // State
@@ -190,6 +185,7 @@ export const useSensorStore = defineStore('sensors', () => {
         if (savedUnits === 'imperial' || savedUnits === 'metric') units.value = savedUnits;
         const savedPlace = readLocalStorage('place');
         if (savedPlace?.name && savedPlace.latitude && savedPlace.longitude) place.value = savedPlace;
+        else if (import.meta.env.VITE_DEMO) place.value = DEMO_PLACE;
         fetchWeather();
         chosen.value = readLocalStorage('device');
         refresh();

@@ -8,15 +8,24 @@
     }
 
     .tab {
-        @apply min-h-[2.75rem] px-[1rem] bg-fog font-semibold cursor-pointer aria-pressed:bg-accent aria-pressed:text-white;
+        @apply min-h-[2.75rem] px-[1rem] bg-fog font-semibold rounded-control cursor-pointer aria-pressed:bg-accent aria-pressed:text-on-accent;
+    }
+
+    .field {
+        @apply min-h-[2.75rem] px-[0.75rem] text-[1rem] bg-page border border-muted rounded-control;
+    }
+
+    /* A row of blocks. The seam is the color between them. */
+    .plates {
+        @apply gap-seam p-seam not-first:pt-0 bg-seam;
     }
 
     .block-tile {
-        @apply relative flex flex-col justify-between gap-y-[1.25rem] min-w-0 p-[1rem] sm:p-[1.5rem];
+        @apply relative flex flex-col justify-between gap-y-[1.25rem] min-w-0 p-[1rem] sm:p-[1.5rem] rounded-plate inset-ring inset-ring-edge;
     }
 
     /* The whole tile opens its chart */
     .tile-button {
-        @apply cursor-pointer outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-6 aria-pressed:underline aria-pressed:underline-offset-4 aria-pressed:decoration-2;
+        @apply cursor-pointer outline-none after:absolute after:inset-0 after:rounded-plate focus-visible:after:outline-3 focus-visible:after:-outline-offset-6 aria-pressed:underline aria-pressed:underline-offset-4 aria-pressed:decoration-2;
     }
 }
