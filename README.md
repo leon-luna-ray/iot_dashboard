@@ -11,6 +11,30 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 
 ![Dashboard with the time and outside weather above a large graphite temperature block, smaller blocks in grey, orange and peach for the other readings, and a chart](./docs/images/dashboard.png)
 
+## Quick start
+
+To run it on your own computer and open it from any device on the home network. [Docker](https://docs.docker.com/get-started/get-docker/) must be running.
+
+```sh
+git clone https://github.com/leon-luna-ray/iot_dashboard.git
+cd iot_dashboard
+docker compose up -d --build
+```
+
+The first build takes a few minutes. Then open:
+
+- **On this computer:** http://localhost:9090
+- **On a phone or another computer:** `http://ADDRESS:9090`, with this computer's address. To find it, run `ipconfig getifaddr en0` on a Mac or `hostname -I` on Linux.
+
+The page says "No sensors yet" until you add your sensors in a `.env` file, as described in [Choose the modules](#4-choose-the-modules). Then run `docker compose up -d --build` again.
+
+| Task | Command |
+| --- | --- |
+| Update | `git pull`, then `docker compose up -d --build` |
+| Stop, and keep the history | `docker compose down` |
+
+The dashboard has no login, so keep it on the home network. To keep it running all the time, use the [server guide](#run-on-a-debian-home-server-with-docker).
+
 ## Screenshots
 
 ### Dark mode
@@ -22,6 +46,12 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 | Light | Dark |
 |---|---|
 | ![Dashboard in the Futuristic theme, with white and grey rounded blocks on black](./docs/images/dashboard-futuristic.png) | ![The same theme in dark mode, with near-black blocks and a blue CO₂ block](./docs/images/dashboard-futuristic-dark.png) |
+
+### Gentle theme
+
+| Light | Dark |
+|---|---|
+| ![Dashboard in the Gentle theme, with a serif font and soft rounded blocks on cream](./docs/images/dashboard-gentle.png) | ![The same theme in dark mode, with warm brown, green and clay blocks](./docs/images/dashboard-gentle-dark.png) |
 
 ### On a phone
 
@@ -40,7 +70,7 @@ This is a personal project. I use it locally at home, where it runs in Docker on
 - **Thermostat:** its temperature, target and mode, whether it is heating or cooling, and how long it ran. It only reads, so the page can't change the thermostat.
 - **Units:** switch between °F and °C. The browser remembers your choice.
 - **Modules:** each sensor brand is a separate container that you turn on or off. The page shows blocks for what your devices measure. If several measure the air, choose which one to show.
-- **Themes:** Color blocks or Futuristic, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
+- **Themes:** Color blocks, Futuristic or Gentle, each in light and dark. It follows your device's light or dark setting until you choose one, and the browser remembers your choice.
 - **Home screen icon:** add the page to a phone's home screen.
 
 ## How it works
